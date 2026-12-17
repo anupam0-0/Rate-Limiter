@@ -60,7 +60,7 @@ export function LBPlayground({ algorithm, pros, cons }: LBPlaygroundProps) {
   const [autoTraffic, setAutoTraffic] = React.useState(false);
   const [autoRps, setAutoRps] = React.useState(3);
   const [logs, setLogs] = React.useState<LogEntry[]>([]);
-  const [lastTargetId, setLastTargetId] = React.useState<string | null>(null);
+  const [lastTargetIds, setLastTargetIds] = React.useState<string[]>([]);
   const [lastPulseKey, setLastPulseKey] = React.useState(0);
   const [samples, setSamples] = React.useState<ThroughputSample[]>(() =>
     Array.from({ length: 24 }, () => ({ ok: 0, blocked: 0 }))
@@ -69,13 +69,17 @@ export function LBPlayground({ algorithm, pros, cons }: LBPlaygroundProps) {
   const logIdRef = React.useRef(1);
 
   const fetchSnapshot = React.useCallback(async () => {
-    const res = await fetch(`/api/load-balancer/${algorithm}?key=playground`, {
-      cache: "no-store",
-    });
-    if (!res.ok) return;
-    const data = await res.json();
-    if (data.servers) setServers(data.servers);
-    if (typeof data.powerOfTwo === "boolean") setPowerOfTwo(data.powerOfTwo);
+    try {
+      const res = await fetch(`/api/load-balancer/${algorithm}?key=playground`, {
+        cache: "no-store",
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data.servers) setServers(data.servers);
+      if (typeof data.powerOfTwo === "boolean") setPowerOfTwo(data.powerOfTwo);
+    } catch {
+      // Ignore transient/aborted poll errors
+    }
   }, [algorithm]);
 
   React.useEffect(() => {
@@ -112,14 +116,20 @@ export function LBPlayground({ algorithm, pros, cons }: LBPlaygroundProps) {
         time: nowStr,
       }));
 
-      const last = newDecisions[newDecisions.length - 1];
       const okBatch = newDecisions.filter((d) => d.allowed).length;
       const blockedBatch = newDecisions.length - okBatch;
       setSamples((prev) => [
         ...prev.slice(1),
         { ok: okBatch, blocked: blockedBatch },
       ]);
-      setLastTargetId(last.serverId);
+      const targetIds = Array.from(
+        new Set(
+          newDecisions
+            .map((d) => d.serverId)
+            .filter((id): id is string => Boolean(id))
+        )
+      );
+      setLastTargetIds(targetIds);
       setLastPulseKey((k) => k + 1);
       setLogs((prev) => [...entries.reverse(), ...prev].slice(0, 40));
     },
@@ -152,7 +162,8 @@ export function LBPlayground({ algorithm, pros, cons }: LBPlaygroundProps) {
     setAutoTraffic(false);
     await patchPool({ reset: true });
     setLogs([]);
-    setLastTargetId(null);
+    setLastTargetIds([]);
+    setSamples(Array.from({ length: 24 }, () => ({ ok: 0, blocked: 0 })));
   };
 
   return (
@@ -217,7 +228,7 @@ export function LBPlayground({ algorithm, pros, cons }: LBPlaygroundProps) {
             <LBVisualizer
               algorithm={algorithm}
               servers={servers}
-              lastTargetId={lastTargetId}
+              lastTargetIds={lastTargetIds}
               lastPulseKey={lastPulseKey}
               onToggleHealth={(serverId) =>
                 patchPool({ toggleHealth: serverId })
@@ -227,6 +238,9 @@ export function LBPlayground({ algorithm, pros, cons }: LBPlaygroundProps) {
               samples={samples}
               okLabel="200 Routed"
               blockedLabel="503"
+              onClear={() =>
+                setSamples(Array.from({ length: 24 }, () => ({ ok: 0, blocked: 0 })))
+              }
             />
           </CardContent>
         </Card>

@@ -27,10 +27,14 @@ export default function BulkheadPage() {
   const [pools, setPools] = React.useState<BulkheadPoolState[]>([]);
 
   const fetchPools = React.useCallback(async () => {
-    const res = await fetch("/api/resilience/bulkhead", { cache: "no-store" });
-    if (res.ok) {
-      const data = await res.json();
-      setPools(data.pools ?? []);
+    try {
+      const res = await fetch("/api/resilience/bulkhead", { cache: "no-store" });
+      if (res.ok) {
+        const data = await res.json();
+        setPools(data.pools ?? []);
+      }
+    } catch {
+      // Ignore transient/aborted poll errors
     }
   }, []);
 

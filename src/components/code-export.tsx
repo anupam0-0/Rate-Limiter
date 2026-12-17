@@ -115,8 +115,91 @@ export function routeIncoming(clientIp: string) {
   return { ts, nginx };
 }
 
+function HighlightedCode({
+  code,
+  lang,
+}: {
+  code: string;
+  lang: "ts" | "redis" | "nginx";
+}) {
+  const tokenRegex =
+    lang === "ts"
+      ? /(\/\/.*$|"(?:\\.|[^"])*"|'(?:\\.|[^'])*'|\b(?:import|from|export|function|const|let|if|return|new)\b|\b\d+(?:\.\d+)?\b)/gm
+      : lang === "redis"
+      ? /(#.*$|"(?:\\.|[^"])*"|\b(?:MULTI|INCR|EXPIRE|PEXPIRE|EXEC|ZREMRANGEBYSCORE|ZCARD|ZADD|NX)\b|\b\d+(?:\.\d+)?\b)/gm
+      : /(#.*$|"(?:\\.|[^"])*"|\b(?:limit_req_zone|limit_req|limit_req_status|upstream|server|location|proxy_pass|zone|rate|burst|nodelay|weight)\b|\b\d+(?:[msrkmg]+)?\b)/gm;
+
+  const lines = code.split("\n");
+
+  return (
+    <pre className="rounded-lg border bg-neutral-900/80 text-neutral-100 p-4 text-xs font-mono overflow-x-auto leading-relaxed">
+      {lines.map((line, lineIdx) => {
+        const parts: React.ReactNode[] = [];
+        let lastIndex = 0;
+        let match: RegExpExecArray | null;
+        tokenRegex.lastIndex = 0;
+
+        while ((match = tokenRegex.exec(line)) !== null) {
+          if (match.index > lastIndex) {
+            parts.push(line.slice(lastIndex, match.index));
+          }
+          const tok = match[0];
+          let cls = "text-zinc-100";
+          if (tok.startsWith("//") || tok.startsWith("#")) {
+            cls = "text-zinc-500 italic";
+          } else if (tok.startsWith('"') || tok.startsWith("'")) {
+            cls = "text-emerald-400";
+          } else if (/^\d/.test(tok)) {
+            cls = "text-amber-300";
+          } else if (lang === "ts") {
+            cls = "text-violet-400 font-medium";
+          } else {
+            cls = "text-sky-400 font-medium";
+          }
+          parts.push(
+            <span key={`${lineIdx}-${match.index}`} className={cls}>
+              {tok}
+            </span>
+          );
+          lastIndex = match.index + tok.length;
+        }
+        if (lastIndex < line.length) {
+          parts.push(line.slice(lastIndex));
+        }
+
+        return (
+          <div key={lineIdx} className="min-h-[1.25em]">
+            {parts.length > 0 ? parts : " "}
+          </div>
+        );
+      })}
+    </pre>
+  );
+}
+
 export function CodeExportButton(props: CodeExportProps) {
   const [copied, setCopied] = React.useState(false);
+  const [width, setWidth] = React.useState(560);
+
+  const startResize = (e: React.MouseEvent) => {
+    e.preventDefault();
+    const startX = e.clientX;
+    const startWidth = width;
+
+    const onMove = (ev: MouseEvent) => {
+      const delta = startX - ev.clientX;
+      const maxW = Math.round(window.innerWidth * 0.9);
+      setWidth(Math.min(maxW, Math.max(380, startWidth + delta)));
+    };
+
+    const onUp = () => {
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", onUp);
+    };
+
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
+  };
 
   const copyText = async (text: string) => {
     await navigator.clipboard.writeText(text);
@@ -139,8 +222,18 @@ export function CodeExportButton(props: CodeExportProps) {
           </Button>
         }
       />
-      <SheetContent className="sm:max-w-xl overflow-y-auto">
-        <SheetHeader>
+      <SheetContent
+        style={{ width: `${width}px`, maxWidth: "92vw" }}
+        className="sm:max-w-none overflow-y-auto px-6 py-6"
+      >
+        <div
+          onMouseDown={startResize}
+          title="Drag to resize"
+          className="absolute inset-y-0 left-0 w-2 cursor-ew-resize hover:bg-primary/20 transition-colors flex items-center justify-center group"
+        >
+          <div className="h-10 w-1 rounded-full bg-border group-hover:bg-primary transition-colors" />
+        </div>
+        <SheetHeader className="px-0">
           <SheetTitle>Production Config & Code</SheetTitle>
           <SheetDescription>
             Generated from your current {props.algorithm} parameters
@@ -149,16 +242,25 @@ export function CodeExportButton(props: CodeExportProps) {
 
         <div className="mt-6">
           <Tabs defaultValue="ts">
-            <TabsList className="w-full">
-              <TabsTrigger value="ts" className="flex-1">
+            <TabsList className="w-full gap-1">
+              <TabsTrigger
+                value="ts"
+                className="flex-1 text-sky-400 dark:text-sky-400 hover:text-sky-400 dark:hover:text-sky-400 data-active:text-sky-400 dark:data-active:text-sky-400"
+              >
                 TypeScript / Bun
               </TabsTrigger>
               {"redis" in snippets && (
-                <TabsTrigger value="redis" className="flex-1">
+                <TabsTrigger
+                  value="redis"
+                  className="flex-1 text-red-400 dark:text-red-400 hover:text-red-400 dark:hover:text-red-400 data-active:text-red-400 dark:data-active:text-red-400"
+                >
                   Redis
                 </TabsTrigger>
               )}
-              <TabsTrigger value="nginx" className="flex-1">
+              <TabsTrigger
+                value="nginx"
+                className="flex-1 text-emerald-400 dark:text-emerald-400 hover:text-emerald-400 dark:hover:text-emerald-400 data-active:text-emerald-400 dark:data-active:text-emerald-400"
+              >
                 NGINX
               </TabsTrigger>
             </TabsList>
@@ -183,9 +285,7 @@ export function CodeExportButton(props: CodeExportProps) {
                       {copied ? "Copied" : "Copy"}
                     </Button>
                   </div>
-                  <pre className="rounded-lg border bg-muted/40 p-3 text-xs font-mono overflow-x-auto leading-relaxed">
-                    {code}
-                  </pre>
+                  <HighlightedCode code={code} lang={tab} />
                 </TabsContent>
               );
             })}

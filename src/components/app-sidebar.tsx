@@ -18,6 +18,7 @@ import {
   Gauge,
   GitBranch,
   Hash,
+  Home,
   Layers,
   LayoutDashboard,
   ListFilter,
@@ -62,6 +63,7 @@ interface NavItem {
   href: string;
   icon: LucideIcon;
   badge: string;
+  iconClass?: string;
 }
 
 interface NavSection {
@@ -71,20 +73,29 @@ interface NavSection {
   algoGroup?: {
     label: string;
     icon: LucideIcon;
+    iconClass: string;
     items: NavItem[];
   };
 }
 
 const NAV_SECTIONS: NavSection[] = [
   {
+    id: "home",
+    label: "Overview",
+    items: [
+      { title: "Home", href: "/", icon: Home, badge: "Start", iconClass: "text-zinc-300" },
+    ],
+  },
+  {
     id: "rate-limiters",
     label: "Rate Limiters",
     items: [
-      { title: "Overview & Compare", href: "/", icon: LayoutDashboard, badge: "5-in-1" },
+      { title: "Overview & Compare", href: "/rate-limit", icon: LayoutDashboard, badge: "5-in-1", iconClass: "text-emerald-400" },
     ],
     algoGroup: {
       label: "RL Algos",
       icon: Gauge,
+      iconClass: "text-green-400",
       items: [
         { title: "Token Bucket", href: "/token-bucket", icon: Coins, badge: "O(1)" },
         { title: "Leaky Bucket", href: "/leaky-bucket", icon: Droplets, badge: "O(1)" },
@@ -98,11 +109,12 @@ const NAV_SECTIONS: NavSection[] = [
     id: "load-balancers",
     label: "Load Balancers",
     items: [
-      { title: "LB Overview", href: "/lb", icon: Network, badge: "5-in-1" },
+      { title: "LB Overview", href: "/lb", icon: Network, badge: "5-in-1", iconClass: "text-sky-400" },
     ],
     algoGroup: {
       label: "LB Algos",
       icon: Network,
+      iconClass: "text-blue-400",
       items: [
         { title: "Round Robin", href: "/lb/round-robin", icon: RefreshCw, badge: "O(1)" },
         { title: "Weighted RR", href: "/lb/weighted-round-robin", icon: Scale, badge: "Smooth" },
@@ -116,14 +128,15 @@ const NAV_SECTIONS: NavSection[] = [
     id: "cache",
     label: "Caching",
     items: [
-      { title: "Types of Caches", href: "/cache/types", icon: Layers, badge: "5 Tiers" },
-      { title: "Cache Patterns", href: "/cache/patterns", icon: Repeat, badge: "R/W" },
-      { title: "Cache Invalidation", href: "/cache/invalidation", icon: Tag, badge: "Fresh" },
-      { title: "Stampede Protection", href: "/caching/stampede", icon: ShieldCheck, badge: "XFetch" },
+      { title: "Types of Caches", href: "/cache/types", icon: Layers, badge: "5 Tiers", iconClass: "text-red-400" },
+      { title: "Cache Patterns", href: "/cache/patterns", icon: Repeat, badge: "R/W", iconClass: "text-rose-400" },
+      { title: "Cache Invalidation", href: "/cache/invalidation", icon: Tag, badge: "Fresh", iconClass: "text-pink-400" },
+      { title: "Stampede Protection", href: "/caching/stampede", icon: ShieldCheck, badge: "XFetch", iconClass: "text-red-300" },
     ],
     algoGroup: {
       label: "Cache Algos",
       icon: Database,
+      iconClass: "text-pink-300",
       items: [
         { title: "Overview (5-in-1)", href: "/cache", icon: Database, badge: "Compare" },
         { title: "LRU", href: "/cache/lru", icon: Flame, badge: "O(1)" },
@@ -138,17 +151,17 @@ const NAV_SECTIONS: NavSection[] = [
     id: "resilience",
     label: "Resilience",
     items: [
-      { title: "Circuit Breaker", href: "/resilience/circuit-breaker", icon: ShieldAlert, badge: "FSM" },
-      { title: "Consistent Hashing", href: "/resilience/consistent-hash", icon: CircleDot, badge: "Ring" },
-      { title: "Retry & Jitter", href: "/resilience/retry-jitter", icon: TimerReset, badge: "Backoff" },
-      { title: "Bulkhead", href: "/resilience/bulkhead", icon: Boxes, badge: "Pools" },
+      { title: "Circuit Breaker", href: "/resilience/circuit-breaker", icon: ShieldAlert, badge: "FSM", iconClass: "text-slate-300" },
+      { title: "Consistent Hashing", href: "/resilience/consistent-hash", icon: CircleDot, badge: "Ring", iconClass: "text-[#d6c7a9]" },
+      { title: "Retry & Jitter", href: "/resilience/retry-jitter", icon: TimerReset, badge: "Backoff", iconClass: "text-[#c3b091]" },
+      { title: "Bulkhead", href: "/resilience/bulkhead", icon: Boxes, badge: "Pools", iconClass: "text-stone-400" },
     ],
   },
   {
     id: "architecture",
     label: "Architecture",
     items: [
-      { title: "E2E Pipeline", href: "/pipeline", icon: Workflow, badge: "4-Stage" },
+      { title: "E2E Pipeline", href: "/pipeline", icon: Workflow, badge: "6-Stage", iconClass: "text-red-300" },
     ],
   },
 ];
@@ -266,7 +279,7 @@ export function AppSidebar() {
                                   className="relative z-10 data-[active=true]:bg-transparent flex items-center justify-between w-full"
                                 >
                                   <span className="flex items-center gap-2 truncate">
-                                    <Icon className="size-4 shrink-0" />
+                                    <Icon className={`size-4 shrink-0 ${item.iconClass ?? ""}`} />
                                     <span className="truncate">{item.title}</span>
                                   </span>
                                   <Badge
@@ -291,7 +304,7 @@ export function AppSidebar() {
                                   className="flex items-center justify-between w-full cursor-pointer"
                                 >
                                   <span className="flex items-center gap-2 truncate">
-                                    <GroupIcon className="size-4 shrink-0" />
+                                    <GroupIcon className={`size-4 shrink-0 ${section.algoGroup.iconClass}`} />
                                     <span className="truncate">{section.algoGroup.label}</span>
                                   </span>
                                   <motion.span

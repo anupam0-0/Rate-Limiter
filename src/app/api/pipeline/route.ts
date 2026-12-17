@@ -3,28 +3,50 @@ import { createLimiter, type RateLimiter } from "@/lib/rate-limiters/engines";
 import type { AlgorithmId } from "@/lib/rate-limiters/types";
 import { LoadBalancerEngine } from "@/lib/load-balancers/engines";
 import type { LoadBalancerId } from "@/lib/load-balancers/types";
+import { createCache, type CacheEngine } from "@/lib/cache/engines";
+import type { CacheAlgorithmId } from "@/lib/cache/types";
 import { CircuitBreakerEngine } from "@/lib/resilience/circuit-breaker";
+import type { JitterStrategy } from "@/lib/resilience/retry-jitter";
+
+export type CachePatternMode =
+  | "cache-aside"
+  | "read-through"
+  | "write-through"
+  | "write-behind"
+  | "write-around";
+
+export type CacheInvalidationMode =
+  | "ttl"
+  | "purge"
+  | "write-through"
+  | "surrogate-tag";
+
+export type StampedeMode = "unprotected" | "singleflight" | "singleflight-xfetch";
 
 interface PipelineState {
   rateAlgo: AlgorithmId;
   lbAlgo: LoadBalancerId;
+  cacheAlgo: CacheAlgorithmId;
+  cachePattern: CachePatternMode;
+  cacheInvalidation: CacheInvalidationMode;
+  stampedeMode: StampedeMode;
+  retryStrategy: JitterStrategy;
   limiter: RateLimiter;
   lb: LoadBalancerEngine;
+  cache: CacheEngine;
   cb: CircuitBreakerEngine;
-  // Cache layer
   cacheEnabled: boolean;
-  cacheValue: string | null;
+  cacheKey: string;
+  cacheVersion: number;
   cacheExpiresAt: number;
   cacheTtlMs: number;
-  cacheHits: number;
-  cacheMisses: number;
-  // Bulkhead
   bulkheadMax: number;
   bulkheadCompletions: number[];
-  // Database
   dbQueries: number;
   dbErrors: number;
   dbLatencyMs: number;
+  dbVersion: number;
+  retriesUsed: number;
 }
 
 const globalPipeline = globalThis as unknown as {
@@ -32,24 +54,35 @@ const globalPipeline = globalThis as unknown as {
 };
 
 function getPipeline(): PipelineState {
-  if (!globalPipeline.__fullTrafficPipeline) {
+  if (
+    !globalPipeline.__fullTrafficPipeline ||
+    !globalPipeline.__fullTrafficPipeline.cache ||
+    !globalPipeline.__fullTrafficPipeline.cachePattern
+  ) {
     globalPipeline.__fullTrafficPipeline = {
       rateAlgo: "token-bucket",
       lbAlgo: "round-robin",
+      cacheAlgo: "lru",
+      cachePattern: "cache-aside",
+      cacheInvalidation: "ttl",
+      stampedeMode: "singleflight",
+      retryStrategy: "full-jitter",
       limiter: createLimiter("token-bucket", { capacity: 12, refillRate: 3 }),
       lb: new LoadBalancerEngine("round-robin"),
+      cache: createCache("lru", 4),
       cb: new CircuitBreakerEngine(),
       cacheEnabled: true,
-      cacheValue: null,
+      cacheKey: "item:A",
+      cacheVersion: 1,
       cacheExpiresAt: 0,
       cacheTtlMs: 8000,
-      cacheHits: 0,
-      cacheMisses: 0,
       bulkheadMax: 6,
       bulkheadCompletions: [],
       dbQueries: 0,
       dbErrors: 0,
       dbLatencyMs: 45,
+      dbVersion: 1,
+      retriesUsed: 0,
     };
   }
   return globalPipeline.__fullTrafficPipeline;
@@ -58,19 +91,30 @@ function getPipeline(): PipelineState {
 function buildSnapshot(p: PipelineState, now = Date.now()) {
   p.bulkheadCompletions = p.bulkheadCompletions.filter((t) => t > now);
   const remainingTtlMs = Math.max(0, p.cacheExpiresAt - now);
+  const cacheSnap = p.cache.snapshot();
   return {
     rateAlgo: p.rateAlgo,
     lbAlgo: p.lbAlgo,
+    cacheAlgo: p.cacheAlgo,
+    cachePattern: p.cachePattern,
+    cacheInvalidation: p.cacheInvalidation,
+    stampedeMode: p.stampedeMode,
+    retryStrategy: p.retryStrategy,
+    cacheKey: p.cacheKey,
     rateLimit: p.limiter.snapshot(now),
     loadBalancer: p.lb.snapshot(now),
     circuitBreaker: p.cb.snapshot(now),
     cache: {
       enabled: p.cacheEnabled,
-      value: remainingTtlMs > 0 ? p.cacheValue : null,
+      algo: p.cacheAlgo,
+      value: remainingTtlMs > 0 ? `v${p.cacheVersion}` : null,
       remainingTtlMs,
       ttlMs: p.cacheTtlMs,
-      hits: p.cacheHits,
-      misses: p.cacheMisses,
+      hits: cacheSnap.hits,
+      misses: cacheSnap.misses,
+      hitRate: cacheSnap.hitRate,
+      slots: cacheSnap.slots,
+      stale: remainingTtlMs > 0 && p.cacheVersion !== p.dbVersion,
     },
     bulkhead: {
       active: p.bulkheadCompletions.length,
@@ -80,7 +124,9 @@ function buildSnapshot(p: PipelineState, now = Date.now()) {
       queries: p.dbQueries,
       errors: p.dbErrors,
       latencyMs: p.dbLatencyMs,
+      version: p.dbVersion,
     },
+    retriesUsed: p.retriesUsed,
   };
 }
 
@@ -91,11 +137,59 @@ export async function GET() {
 export async function POST(request: NextRequest) {
   const body = await request.json().catch(() => ({}));
   const count = Math.min(12, Math.max(1, Number(body.count ?? 1)));
+  const operation = body.operation === "write" ? "write" : "read";
   const p = getPipeline();
+  if (typeof body.cacheKey === "string" && body.cacheKey.trim()) {
+    p.cacheKey = body.cacheKey.trim();
+  }
   const now = Date.now();
   p.bulkheadCompletions = p.bulkheadCompletions.filter((t) => t > now);
 
+  if (operation === "write") {
+    p.dbVersion += 1;
+    p.dbQueries += 1;
+    let msg = `Write DB→v${p.dbVersion}`;
+
+    if (p.cachePattern === "write-through" || p.cacheInvalidation === "write-through") {
+      p.cacheVersion = p.dbVersion;
+      p.cacheExpiresAt = now + p.cacheTtlMs;
+      p.cache.access(p.cacheKey, now);
+      msg += ` + Cache updated (${p.cachePattern})`;
+    } else if (p.cachePattern === "write-behind") {
+      p.cacheVersion = p.dbVersion;
+      p.cacheExpiresAt = now + p.cacheTtlMs;
+      msg = `Write Cache→v${p.dbVersion} (Write-Behind async DB flush)`;
+    } else if (
+      p.cacheInvalidation === "purge" ||
+      p.cacheInvalidation === "surrogate-tag" ||
+      p.cachePattern === "cache-aside"
+    ) {
+      p.cache.reset();
+      p.cacheExpiresAt = 0;
+      msg += ` + Cache purged (${p.cacheInvalidation})`;
+    } else {
+      msg += ` (Cache left at v${p.cacheVersion} until TTL)`;
+    }
+
+    return NextResponse.json({
+      traces: [
+        {
+          finalStatus: 200,
+          stoppedAt: "write",
+          cacheHit: false,
+          serverId: null,
+          serverName: null,
+          dbHit: true,
+          message: msg,
+        },
+      ],
+      ...buildSnapshot(p, now),
+    });
+  }
+
   const traces = [];
+  let singleflightCoalesced = false;
+
   for (let i = 0; i < count; i++) {
     // 1. Edge Rate Limiter
     const rl = p.limiter.consume(now);
@@ -112,23 +206,53 @@ export async function POST(request: NextRequest) {
       continue;
     }
 
-    // 2. Cache Layer
-    const cacheFresh = p.cacheEnabled && p.cacheExpiresAt > now && p.cacheValue;
-    if (cacheFresh) {
-      p.cacheHits += 1;
-      traces.push({
-        finalStatus: 200,
-        stoppedAt: "cache",
-        cacheHit: true,
-        serverId: null,
-        serverName: null,
-        dbHit: false,
-        message: `200 Cache HIT (${p.cacheValue}) — DB shielded`,
-      });
-      continue;
-    }
+    // 2. Cache Layer + Stampede Protection
     if (p.cacheEnabled) {
-      p.cacheMisses += 1;
+      if (p.cacheExpiresAt > 0 && p.cacheExpiresAt <= now) {
+        p.cache.reset();
+        p.cacheExpiresAt = 0;
+      }
+
+      const rem = Math.max(0, p.cacheExpiresAt - now);
+      if (
+        p.stampedeMode === "singleflight-xfetch" &&
+        rem > 0 &&
+        rem < p.cacheTtlMs * 0.25 &&
+        !singleflightCoalesced
+      ) {
+        singleflightCoalesced = true;
+        p.cacheExpiresAt = now + p.cacheTtlMs;
+      }
+
+      const cacheRes = p.cache.access(p.cacheKey, now);
+      if (cacheRes.hit && p.cacheExpiresAt > now) {
+        traces.push({
+          finalStatus: 200,
+          stoppedAt: "cache",
+          cacheHit: true,
+          serverId: null,
+          serverName: null,
+          dbHit: false,
+          message: `200 ${p.cacheAlgo.toUpperCase()} HIT (v${p.cacheVersion}) — DB shielded`,
+        });
+        continue;
+      }
+
+      if (p.stampedeMode !== "unprotected" && singleflightCoalesced) {
+        traces.push({
+          finalStatus: 200,
+          stoppedAt: "cache",
+          cacheHit: true,
+          serverId: null,
+          serverName: null,
+          dbHit: false,
+          message: `200 Singleflight coalesced (${p.cacheKey})`,
+        });
+        continue;
+      }
+      if (p.stampedeMode !== "unprotected") {
+        singleflightCoalesced = true;
+      }
     }
 
     // 3. Load Balancer -> App Server
@@ -162,8 +286,13 @@ export async function POST(request: NextRequest) {
     }
     p.bulkheadCompletions.push(now + 900);
 
-    // 5. Circuit Breaker -> Database
-    const cbRes = p.cb.execute(undefined, now);
+    // 5. Circuit Breaker + Retry/Jitter -> Database
+    let cbRes = p.cb.execute(undefined, now);
+    if (cbRes.allowed && !cbRes.upstreamSuccess && p.retryStrategy !== "none") {
+      p.retriesUsed += 1;
+      cbRes = p.cb.execute(undefined, now);
+    }
+
     if (!cbRes.allowed) {
       traces.push({
         finalStatus: 503,
@@ -188,13 +317,13 @@ export async function POST(request: NextRequest) {
         serverId: lbRes.serverId,
         serverName: lbRes.serverName,
         dbHit: true,
-        message: `502 DB error via ${lbRes.serverName} (${cbRes.stateAfter})`,
+        message: `502 DB error via ${lbRes.serverName} (${p.retryStrategy})`,
       });
       continue;
     }
 
     if (p.cacheEnabled) {
-      p.cacheValue = `v${p.dbQueries}`;
+      p.cacheVersion = p.dbVersion;
       p.cacheExpiresAt = now + p.cacheTtlMs;
     }
 
@@ -205,7 +334,7 @@ export async function POST(request: NextRequest) {
       serverId: lbRes.serverId,
       serverName: lbRes.serverName,
       dbHit: true,
-      message: `200 OK → ${lbRes.serverName} → DB (${p.dbLatencyMs}ms)`,
+      message: `200 OK → ${lbRes.serverName} → DB v${p.dbVersion} (${p.cachePattern})`,
     });
   }
 
@@ -231,18 +360,22 @@ export async function PATCH(request: NextRequest) {
     p.lbAlgo = body.lbAlgo as LoadBalancerId;
     p.lb = new LoadBalancerEngine(p.lbAlgo);
   }
-  if (typeof body.toggleHealth === "string") {
-    p.lb.toggleServerHealth(body.toggleHealth);
-  }
-  if (typeof body.failureRate === "number") {
-    p.cb.configure({ simulatedFailureRate: body.failureRate });
-  }
-  if (typeof body.cacheEnabled === "boolean") {
-    p.cacheEnabled = body.cacheEnabled;
-  }
-  if (body.expireCache) {
+  if (body.cacheAlgo && body.cacheAlgo !== p.cacheAlgo) {
+    p.cacheAlgo = body.cacheAlgo as CacheAlgorithmId;
+    p.cache = createCache(p.cacheAlgo, 4);
     p.cacheExpiresAt = 0;
-    p.cacheValue = null;
+  }
+  if (body.cachePattern) p.cachePattern = body.cachePattern as CachePatternMode;
+  if (body.cacheInvalidation) p.cacheInvalidation = body.cacheInvalidation as CacheInvalidationMode;
+  if (body.stampedeMode) p.stampedeMode = body.stampedeMode as StampedeMode;
+  if (body.retryStrategy) p.retryStrategy = body.retryStrategy as JitterStrategy;
+  if (typeof body.cacheKey === "string") p.cacheKey = body.cacheKey;
+  if (typeof body.toggleHealth === "string") p.lb.toggleServerHealth(body.toggleHealth);
+  if (typeof body.failureRate === "number") p.cb.configure({ simulatedFailureRate: body.failureRate });
+  if (typeof body.cacheEnabled === "boolean") p.cacheEnabled = body.cacheEnabled;
+  if (body.expireCache) {
+    p.cache.reset();
+    p.cacheExpiresAt = 0;
   }
   if (typeof body.bulkheadMax === "number") {
     p.bulkheadMax = Math.max(1, Math.min(12, body.bulkheadMax));
@@ -250,14 +383,15 @@ export async function PATCH(request: NextRequest) {
   if (body.reset) {
     p.limiter.reset();
     p.lb.reset();
+    p.cache.reset();
     p.cb.reset();
-    p.cacheValue = null;
     p.cacheExpiresAt = 0;
-    p.cacheHits = 0;
-    p.cacheMisses = 0;
+    p.cacheVersion = 1;
+    p.dbVersion = 1;
     p.bulkheadCompletions = [];
     p.dbQueries = 0;
     p.dbErrors = 0;
+    p.retriesUsed = 0;
   }
 
   return NextResponse.json(buildSnapshot(p));

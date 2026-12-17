@@ -50,12 +50,16 @@ export function CachePlayground({ algorithm, pros, cons }: CachePlaygroundProps)
   );
 
   const fetchSnap = React.useCallback(async () => {
-    const res = await fetch(`/api/cache/${algorithm}?key=playground`, {
-      cache: "no-store",
-    });
-    if (res.ok) {
-      const data = await res.json();
-      setSnap(data.snapshot);
+    try {
+      const res = await fetch(`/api/cache/${algorithm}?key=playground`, {
+        cache: "no-store",
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setSnap(data.snapshot);
+      }
+    } catch {
+      // Ignore transient/aborted poll errors
     }
   }, [algorithm]);
 
@@ -238,6 +242,9 @@ export function CachePlayground({ algorithm, pros, cons }: CachePlaygroundProps)
               samples={samples}
               okLabel="Hit"
               blockedLabel="Miss"
+              onClear={() =>
+                setSamples(Array.from({ length: 24 }, () => ({ ok: 0, blocked: 0 })))
+              }
             />
           </CardContent>
         </Card>

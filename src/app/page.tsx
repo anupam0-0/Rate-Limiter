@@ -3,13 +3,16 @@
 import * as React from "react";
 import Link from "next/link";
 import { motion } from "motion/react";
-import { ArrowRight, RotateCcw, Send, Zap } from "lucide-react";
-
 import {
-  ALGORITHMS,
-  type AlgorithmId,
-  type RateLimitDecision,
-} from "@/lib/rate-limiters/types";
+  Activity,
+  ArrowRight,
+  Database,
+  Gauge,
+  Network,
+  ShieldAlert,
+  Workflow,
+} from "lucide-react";
+
 import {
   Card,
   CardContent,
@@ -20,258 +23,189 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
-interface CompareState {
-  decision: RateLimitDecision | null;
-  ok: number;
-  blocked: number;
-}
+const PILLARS = [
+  {
+    title: "Rate Limiters",
+    badge: "5 Algorithms",
+    href: "/rate-limit",
+    icon: Gauge,
+    accent: "text-emerald-500",
+    description:
+      "Token Bucket, Leaky Bucket, Fixed Window, Sliding Window Log, and Sliding Window Counter with live 200/429 API telemetry.",
+    links: [
+      { label: "5-Way Compare", href: "/rate-limit" },
+      { label: "Token Bucket", href: "/token-bucket" },
+      { label: "Sliding Counter", href: "/sliding-window-counter" },
+    ],
+  },
+  {
+    title: "Load Balancers",
+    badge: "5 Strategies",
+    href: "/lb",
+    icon: Network,
+    accent: "text-sky-400",
+    description:
+      "Round Robin, Smooth Weighted RR, Least Connections, IP Hash, and Random / Power of Two Choices across a 4-node server pool.",
+    links: [
+      { label: "LB Overview", href: "/lb" },
+      { label: "Least Connections", href: "/lb/least-connections" },
+      { label: "Random / P2C", href: "/lb/random" },
+    ],
+  },
+  {
+    title: "Caching & Stampede",
+    badge: "9 Labs",
+    href: "/cache",
+    icon: Database,
+    accent: "text-amber-400",
+    description:
+      "Multi-tier Cache Types, Read/Write Patterns, Invalidation, Singleflight + XFetch Stampede Protection, and 5 Eviction Policies.",
+    links: [
+      { label: "Cache Patterns", href: "/cache/patterns" },
+      { label: "Stampede (20×)", href: "/caching/stampede" },
+      { label: "LRU / LFU / ARC", href: "/cache" },
+    ],
+  },
+  {
+    title: "Resilience Patterns",
+    badge: "4 Labs",
+    href: "/resilience/circuit-breaker",
+    icon: ShieldAlert,
+    accent: "text-violet-400",
+    description:
+      "Circuit Breaker state machine, Consistent Hashing Ring with vnodes, Retry & Backoff Jitter, and Bulkhead Isolation.",
+    links: [
+      { label: "Circuit Breaker", href: "/resilience/circuit-breaker" },
+      { label: "Consistent Hash", href: "/resilience/consistent-hash" },
+      { label: "Retry & Jitter", href: "/resilience/retry-jitter" },
+    ],
+  },
+];
 
-export default function OverviewPage() {
-  const [results, setResults] = React.useState<Record<AlgorithmId, CompareState>>({
-    "token-bucket": { decision: null, ok: 0, blocked: 0 },
-    "leaky-bucket": { decision: null, ok: 0, blocked: 0 },
-    "fixed-window": { decision: null, ok: 0, blocked: 0 },
-    "sliding-window-log": { decision: null, ok: 0, blocked: 0 },
-    "sliding-window-counter": { decision: null, ok: 0, blocked: 0 },
-  });
-
-  const refreshAll = React.useCallback(async () => {
-    const entries = await Promise.all(
-      ALGORITHMS.map(async (algo) => {
-        const res = await fetch(`/api/rate-limit/${algo.id}?key=compare`, {
-          cache: "no-store",
-        });
-        const data = res.ok ? await res.json() : null;
-        return [algo.id, data?.decision ?? null] as const;
-      })
-    );
-    setResults((prev) => {
-      const next = { ...prev };
-      for (const [id, decision] of entries) {
-        next[id] = { ...next[id], decision };
-      }
-      return next;
-    });
-  }, []);
-
-  React.useEffect(() => {
-    const initial = setTimeout(refreshAll, 0);
-    const timer = setInterval(refreshAll, 500);
-    return () => {
-      clearTimeout(initial);
-      clearInterval(timer);
-    };
-  }, [refreshAll]);
-
-  const fireAll = async (count = 1) => {
-    const responses = await Promise.all(
-      ALGORITHMS.map(async (algo) => {
-        const res = await fetch(`/api/rate-limit/${algo.id}`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ key: "compare", count }),
-        });
-        const data = await res.json();
-        return [algo.id, data] as const;
-      })
-    );
-
-    setResults((prev) => {
-      const next = { ...prev };
-      for (const [id, data] of responses) {
-        const decisions: RateLimitDecision[] = data.decisions ?? [data.decision];
-        const okDelta = decisions.filter((d) => d.allowed).length;
-        const blockedDelta = decisions.length - okDelta;
-        next[id] = {
-          decision: data.decision,
-          ok: prev[id].ok + okDelta,
-          blocked: prev[id].blocked + blockedDelta,
-        };
-      }
-      return next;
-    });
-  };
-
-  const resetAll = async () => {
-    await Promise.all(
-      ALGORITHMS.map((algo) =>
-        fetch(`/api/rate-limit/${algo.id}`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ key: "compare", reset: true }),
-        })
-      )
-    );
-    setResults({
-      "token-bucket": { decision: null, ok: 0, blocked: 0 },
-      "leaky-bucket": { decision: null, ok: 0, blocked: 0 },
-      "fixed-window": { decision: null, ok: 0, blocked: 0 },
-      "sliding-window-log": { decision: null, ok: 0, blocked: 0 },
-      "sliding-window-counter": { decision: null, ok: 0, blocked: 0 },
-    });
-    refreshAll();
-  };
-
+export default function LandingPage() {
   return (
     <motion.div
-      initial={{ opacity: 0, y: 8 }}
+      initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.25 }}
       className="space-y-8"
     >
       {/* Hero */}
-      <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-        <div className="space-y-1.5">
-          <Badge variant="outline" className="font-mono text-xs">
-            Interactive Lab · 5 Algorithms
+      <div className="rounded-2xl border bg-gradient-to-br from-card via-card to-muted/30 p-6 md:p-8 space-y-5">
+        <div className="flex items-center gap-2 flex-wrap">
+          <Badge variant="secondary" className="font-mono text-xs gap-1.5">
+            <Activity className="size-3 text-emerald-500" />
+            Bun · Next.js 16 · shadcn/ui · Motion
           </Badge>
-          <h1 className="text-3xl font-bold tracking-tight">
-            Rate Limiting Algorithms
+          <Badge variant="outline" className="font-mono text-xs">
+            25+ Interactive Labs
+          </Badge>
+        </div>
+
+        <div className="space-y-2 max-w-3xl">
+          <h1 className="text-3xl md:text-4xl font-bold tracking-tight">
+            Traffic Lab — Interactive Distributed Systems
           </h1>
-          <p className="text-sm text-muted-foreground max-w-2xl">
-            Compare all five classic rate-limiting strategies side-by-side against
-            live Next.js API endpoints, or use the sidebar to inspect each
-            algorithm&apos;s internal state and Motion visualizer.
+          <p className="text-sm md:text-base text-muted-foreground leading-relaxed">
+            Experiment with real backend engines for{" "}
+            <strong className="text-foreground">Rate Limiting</strong>,{" "}
+            <strong className="text-foreground">Load Balancing</strong>,{" "}
+            <strong className="text-foreground">Caching</strong>, and{" "}
+            <strong className="text-foreground">Resilience</strong>—all backed
+            by live Next.js API routes, Motion visualizations, and an end-to-end
+            6-stage request pipeline.
           </p>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
-          <Button onClick={() => fireAll(1)} className="gap-1.5">
-            <Send className="size-3.5" />
-            Send 1× to All
+        <div className="flex flex-wrap gap-3 pt-1">
+          <Button
+            nativeButton={false}
+            render={<Link href="/pipeline" />}
+            className="gap-2"
+          >
+            <Workflow className="size-4" />
+            Launch E2E Pipeline
+            <ArrowRight className="size-3.5" />
           </Button>
           <Button
-            variant="secondary"
-            onClick={() => fireAll(5)}
-            className="gap-1.5"
+            variant="outline"
+            nativeButton={false}
+            render={<Link href="/rate-limit" />}
+            className="gap-2"
           >
-            <Zap className="size-3.5" />
-            Burst 5× to All
+            <Gauge className="size-4" />
+            Compare Rate Limiters
           </Button>
-          <Button variant="outline" onClick={resetAll} className="gap-1.5">
-            <RotateCcw className="size-3.5" />
-            Reset All
+          <Button
+            variant="outline"
+            nativeButton={false}
+            render={<Link href="/caching/stampede" />}
+            className="gap-2"
+          >
+            <Database className="size-4" />
+            Try Cache Stampede
           </Button>
         </div>
       </div>
 
-      {/* Side-by-side Live Race */}
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        {ALGORITHMS.map((algo, i) => {
-          const state = results[algo.id];
-          const limit = state.decision?.limit ?? 10;
-          const remaining = state.decision?.remaining ?? limit;
-          const pct = Math.min(100, Math.max(0, (remaining / limit) * 100));
-
+      {/* 4 Core Pillars */}
+      <div className="grid gap-4 md:grid-cols-2">
+        {PILLARS.map((pillar, i) => {
+          const Icon = pillar.icon;
           return (
             <motion.div
-              key={algo.id}
+              key={pillar.title}
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: i * 0.05 }}
             >
               <Card className="h-full flex flex-col justify-between hover:border-primary/40 transition-colors">
-                <CardHeader className="pb-2">
+                <CardHeader className="pb-3">
                   <div className="flex items-center justify-between gap-2">
-                    <CardTitle className="text-base">{algo.name}</CardTitle>
+                    <CardTitle className="text-base flex items-center gap-2">
+                      <Icon className={`size-4 ${pillar.accent}`} />
+                      {pillar.title}
+                    </CardTitle>
                     <Badge variant="secondary" className="font-mono text-[10px]">
-                      {algo.timeComplexity}
+                      {pillar.badge}
                     </Badge>
                   </div>
-                  <CardDescription className="text-xs line-clamp-2">
-                    {algo.tagline}
+                  <CardDescription className="text-xs leading-relaxed">
+                    {pillar.description}
                   </CardDescription>
                 </CardHeader>
 
-                <CardContent className="space-y-4">
-                  <div className="space-y-1.5">
-                    <div className="flex justify-between text-xs font-mono">
-                      <span className="text-muted-foreground">Remaining</span>
-                      <span>
-                        {remaining} / {limit}
-                      </span>
-                    </div>
-                    <div className="h-2.5 w-full rounded-full bg-muted overflow-hidden border">
-                      <motion.div
-                        className={`h-full ${
-                          pct > 30 ? "bg-emerald-500" : "bg-amber-500"
-                        }`}
-                        animate={{ width: `${pct}%` }}
-                        transition={{ type: "spring", stiffness: 220, damping: 24 }}
-                      />
-                    </div>
+                <CardContent className="flex items-center justify-between gap-2 flex-wrap pt-2 border-t">
+                  <div className="flex flex-wrap gap-1.5">
+                    {pillar.links.map((l) => (
+                      <Button
+                        key={l.href}
+                        size="xs"
+                        variant="outline"
+                        nativeButton={false}
+                        render={<Link href={l.href} />}
+                        className="text-[11px] font-mono"
+                      >
+                        {l.label}
+                      </Button>
+                    ))}
                   </div>
-
-                  <div className="flex items-center justify-between pt-1">
-                    <div className="flex items-center gap-2 font-mono text-xs">
-                      <span className="text-emerald-500">{state.ok} OK</span>
-                      <span className="text-muted-foreground">·</span>
-                      <span className="text-destructive">
-                        {state.blocked} 429
-                      </span>
-                    </div>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      nativeButton={false}
-                      render={<Link href={algo.href} />}
-                      className="gap-1 h-7 px-2 text-xs"
-                    >
-                      Open Lab
-                      <ArrowRight className="size-3" />
-                    </Button>
-                  </div>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    nativeButton={false}
+                    render={<Link href={pillar.href} />}
+                    className="gap-1 h-7 px-2 text-xs ml-auto"
+                  >
+                    Explore
+                    <ArrowRight className="size-3" />
+                  </Button>
                 </CardContent>
               </Card>
             </motion.div>
           );
         })}
       </div>
-
-      {/* Comparison Matrix */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Algorithm Comparison Matrix</CardTitle>
-          <CardDescription>
-            Quick reference for choosing the right limiter for your workload
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="overflow-x-auto">
-          <table className="w-full text-xs text-left border-collapse">
-            <thead>
-              <tr className="border-b text-muted-foreground">
-                <th className="py-2.5 pr-4 font-medium">Algorithm</th>
-                <th className="py-2.5 pr-4 font-medium">Time</th>
-                <th className="py-2.5 pr-4 font-medium">Space</th>
-                <th className="py-2.5 pr-4 font-medium">Burst Handling</th>
-                <th className="py-2.5 pr-4 font-medium">Accuracy</th>
-                <th className="py-2.5 font-medium">Used By</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y">
-              {ALGORITHMS.map((algo) => (
-                <tr key={algo.id} className="hover:bg-muted/30 transition-colors">
-                  <td className="py-2.5 pr-4 font-medium">
-                    <Link
-                      href={algo.href}
-                      className="hover:underline text-foreground"
-                    >
-                      {algo.name}
-                    </Link>
-                  </td>
-                  <td className="py-2.5 pr-4 font-mono">{algo.timeComplexity}</td>
-                  <td className="py-2.5 pr-4 font-mono">{algo.spaceComplexity}</td>
-                  <td className="py-2.5 pr-4 text-muted-foreground">
-                    {algo.burstHandling}
-                  </td>
-                  <td className="py-2.5 pr-4">{algo.accuracy}</td>
-                  <td className="py-2.5 text-muted-foreground">{algo.usedBy}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </CardContent>
-      </Card>
     </motion.div>
   );
 }

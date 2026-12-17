@@ -38,16 +38,20 @@ export default function ConsistentHashPage() {
   const [customKey, setCustomKey] = React.useState("user:101");
 
   const fetchRing = React.useCallback(async (key?: string) => {
-    const q = key ? `?key=${encodeURIComponent(key)}` : "";
-    const res = await fetch(`/api/resilience/consistent-hash${q}`, {
-      cache: "no-store",
-    });
-    if (!res.ok) return;
-    const data = await res.json();
-    setNodes(data.nodes ?? []);
-    setVnodesPerNode(data.vnodesPerNode ?? 4);
-    setRing(data.ring ?? []);
-    setPlacements(data.placements ?? []);
+    try {
+      const q = key ? `?key=${encodeURIComponent(key)}` : "";
+      const res = await fetch(`/api/resilience/consistent-hash${q}`, {
+        cache: "no-store",
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      setNodes(data.nodes ?? []);
+      setVnodesPerNode(data.vnodesPerNode ?? 4);
+      setRing(data.ring ?? []);
+      setPlacements(data.placements ?? []);
+    } catch {
+      // Ignore transient/aborted poll errors
+    }
   }, []);
 
   React.useEffect(() => {
@@ -115,54 +119,114 @@ export default function ConsistentHashPage() {
               {ring.length} virtual nodes · {placements.length} tracked keys
             </CardDescription>
           </CardHeader>
-          <CardContent className="flex justify-center py-4">
-            <svg viewBox="0 0 320 320" className="w-full max-w-[320px] overflow-visible">
+          <CardContent className="flex flex-col items-center justify-center gap-4 py-4">
+            <svg viewBox="0 0 380 380" className="w-[320px] h-[320px] sm:w-[360px] sm:h-[360px] shrink-0">
+              {/* Quadrant tick marks */}
+              {[0, 90, 180, 270].map((deg) => {
+                const p1 = polar(190, 190, 140, deg);
+                const p2 = polar(190, 190, 150, deg);
+                return (
+                  <line
+                    key={deg}
+                    x1={p1.x}
+                    y1={p1.y}
+                    x2={p2.x}
+                    y2={p2.y}
+                    stroke="currentColor"
+                    strokeOpacity={0.25}
+                    strokeWidth={1.5}
+                  />
+                );
+              })}
+
+              {/* Outer VNode Ring */}
               <circle
-                cx={160}
-                cy={160}
-                r={115}
+                cx={190}
+                cy={190}
+                r={140}
                 fill="none"
                 stroke="currentColor"
-                strokeOpacity={0.18}
+                strokeOpacity={0.22}
                 strokeWidth={2}
+              />
+
+              {/* Inner Key Orbit */}
+              <circle
+                cx={190}
+                cy={190}
+                r={96}
+                fill="none"
+                stroke="currentColor"
+                strokeOpacity={0.16}
+                strokeDasharray="4 4"
+                strokeWidth={1.5}
               />
 
               {/* Virtual Nodes */}
               {ring.map((pt) => {
-                const pos = polar(160, 160, 115, pt.angle);
+                const pos = polar(190, 190, 140, pt.angle);
+                const shortLabel = pt.nodeName.replace("Node ", "");
                 return (
                   <g key={`${pt.nodeId}-${pt.vnodeIndex}`}>
                     <circle
                       cx={pos.x}
                       cy={pos.y}
-                      r={6.5}
+                      r={11}
                       fill={pt.color}
                       stroke="var(--background)"
                       strokeWidth={2}
                     />
+                    <text
+                      x={pos.x}
+                      y={pos.y + 3.5}
+                      textAnchor="middle"
+                      className="fill-slate-950 text-[10px] font-mono font-bold pointer-events-none"
+                    >
+                      {shortLabel}
+                    </text>
                   </g>
                 );
               })}
 
               {/* Key Placements */}
               {placements.map((k) => {
-                const pos = polar(160, 160, 88, k.angle);
+                const pos = polar(190, 190, 96, k.angle);
                 const isCustom = k.key === customKey;
+                const ownerPt = isCustom
+                  ? ring.find((p) => p.hash >= k.hash) ?? ring[0]
+                  : undefined;
+                const ownerPos = ownerPt
+                  ? polar(190, 190, 140, ownerPt.angle)
+                  : undefined;
+
                 return (
                   <g key={k.key}>
+                    {isCustom && ownerPos && (
+                      <line
+                        x1={pos.x}
+                        y1={pos.y}
+                        x2={ownerPos.x}
+                        y2={ownerPos.y}
+                        stroke={k.color}
+                        strokeWidth={2}
+                        strokeDasharray="4 3"
+                      />
+                    )}
                     <circle
                       cx={pos.x}
                       cy={pos.y}
-                      r={isCustom ? 5.5 : 3.5}
+                      r={isCustom ? 8.5 : 6}
                       fill={k.color}
-                      opacity={isCustom ? 1 : 0.75}
+                      stroke="var(--background)"
+                      strokeWidth={1.5}
+                      opacity={isCustom ? 1 : 0.85}
                     />
                     {isCustom && (
                       <text
                         x={pos.x}
-                        y={pos.y - 10}
+                        y={pos.y - 13}
                         textAnchor="middle"
-                        className="fill-foreground text-[10px] font-mono font-bold"
+                        className="fill-foreground text-[11px] font-mono font-bold"
                       >
                         {k.key}
                       </text>
@@ -172,22 +236,28 @@ export default function ConsistentHashPage() {
               })}
 
               <text
-                x={160}
-                y={156}
+                x={190}
+                y={184}
                 textAnchor="middle"
                 className="fill-muted-foreground text-[11px] font-mono"
               >
-                0..2³²-1
+                0° → 360° (Clockwise)
               </text>
               <text
-                x={160}
-                y={172}
+                x={190}
+                y={202}
                 textAnchor="middle"
                 className="fill-foreground text-xs font-mono font-semibold"
               >
                 {ring.length} vnodes
               </text>
             </svg>
+
+            <div className="flex flex-wrap items-center justify-center gap-4 text-[11px] font-mono text-muted-foreground border-t pt-3 w-full">
+              <span>● Outer (A/B/C/D) = Server VNodes</span>
+              <span>● Inner = Data Keys</span>
+              <span>┄┄ = Clockwise Owner</span>
+            </div>
           </CardContent>
         </Card>
 
@@ -263,6 +333,22 @@ export default function ConsistentHashPage() {
                   </Button>
                 ))}
               </div>
+            </div>
+
+            <div className="rounded-lg border bg-muted/20 p-3 space-y-1.5 text-xs text-muted-foreground">
+              <div className="font-semibold text-foreground">How it works</div>
+              <p>
+                <strong>1. Outer Ring:</strong> Servers (A–D) are placed at multiple
+                angles as <strong>virtual nodes</strong> so load spreads evenly.
+              </p>
+              <p>
+                <strong>2. Clockwise Rule:</strong> Each key on the inner ring
+                walks <strong>clockwise</strong> to the first server vnode it hits.
+              </p>
+              <p>
+                <strong>3. Try toggling Node C:</strong> Only Node C&apos;s keys
+                move clockwise; all other keys stay put.
+              </p>
             </div>
           </CardContent>
         </Card>

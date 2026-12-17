@@ -32,22 +32,26 @@ export default function LoadBalancerOverviewPage() {
   });
 
   const refreshAll = React.useCallback(async () => {
-    const entries = await Promise.all(
-      LOAD_BALANCERS.map(async (lb) => {
-        const res = await fetch(`/api/load-balancer/${lb.id}?key=compare`, {
-          cache: "no-store",
-        });
-        const data = res.ok ? await res.json() : null;
-        return [lb.id, (data?.servers as BackendServer[]) ?? []] as const;
-      })
-    );
-    setPools((prev) => {
-      const next = { ...prev };
-      for (const [id, servers] of entries) {
-        next[id] = servers;
-      }
-      return next;
-    });
+    try {
+      const entries = await Promise.all(
+        LOAD_BALANCERS.map(async (lb) => {
+          const res = await fetch(`/api/load-balancer/${lb.id}?key=compare`, {
+            cache: "no-store",
+          });
+          const data = res.ok ? await res.json() : null;
+          return [lb.id, (data?.servers as BackendServer[]) ?? []] as const;
+        })
+      );
+      setPools((prev) => {
+        const next = { ...prev };
+        for (const [id, servers] of entries) {
+          next[id] = servers;
+        }
+        return next;
+      });
+    } catch {
+      // Ignore transient/aborted poll errors
+    }
   }, []);
 
   React.useEffect(() => {

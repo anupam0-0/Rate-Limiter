@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 interface LBVisualizerProps {
   algorithm: LoadBalancerId;
   servers: BackendServer[];
-  lastTargetId: string | null;
+  lastTargetIds: string[];
   lastPulseKey: number;
   onToggleHealth: (serverId: string) => void;
 }
@@ -19,7 +19,7 @@ interface LBVisualizerProps {
 export function LBVisualizer({
   algorithm,
   servers,
-  lastTargetId,
+  lastTargetIds,
   lastPulseKey,
   onToggleHealth,
 }: LBVisualizerProps) {
@@ -45,7 +45,7 @@ export function LBVisualizer({
       {/* 4 Backend Server Nodes */}
       <div className="grid gap-3 sm:grid-cols-2">
         {servers.map((srv) => {
-          const isTarget = lastTargetId === srv.id;
+          const isTarget = lastTargetIds.includes(srv.id);
           const sharePct =
             totalRequests > 0
               ? Math.round((srv.totalRequests / totalRequests) * 100)

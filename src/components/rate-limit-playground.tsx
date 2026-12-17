@@ -73,13 +73,17 @@ export function RateLimitPlayground({ algorithm, pros, cons }: PlaygroundProps) 
   const logIdRef = React.useRef(1);
 
   const fetchSnapshot = React.useCallback(async () => {
-    const res = await fetch(`/api/rate-limit/${algorithm}?key=playground`, {
-      cache: "no-store",
-    });
-    if (!res.ok) return;
-    const data = await res.json();
-    setDecision(data.decision);
-    if (data.config) setConfig(data.config);
+    try {
+      const res = await fetch(`/api/rate-limit/${algorithm}?key=playground`, {
+        cache: "no-store",
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      setDecision(data.decision);
+      if (data.config) setConfig(data.config);
+    } catch {
+      // Ignore transient/aborted poll errors
+    }
   }, [algorithm]);
 
   React.useEffect(() => {
@@ -166,6 +170,7 @@ export function RateLimitPlayground({ algorithm, pros, cons }: PlaygroundProps) 
       setDecision(data.decision);
       setLogs([]);
       setLastPulse(null);
+      setSamples(Array.from({ length: 24 }, () => ({ ok: 0, blocked: 0 })));
     }
   };
 
@@ -260,6 +265,9 @@ export function RateLimitPlayground({ algorithm, pros, cons }: PlaygroundProps) 
               samples={samples}
               okLabel="200 OK"
               blockedLabel="429"
+              onClear={() =>
+                setSamples(Array.from({ length: 24 }, () => ({ ok: 0, blocked: 0 })))
+              }
             />
           </CardContent>
         </Card>

@@ -2,6 +2,9 @@
 
 import * as React from "react";
 import { motion } from "motion/react";
+import { RotateCcw } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
 
 export interface ThroughputSample {
   ok: number;
@@ -12,12 +15,14 @@ interface ThroughputChartProps {
   samples: ThroughputSample[];
   okLabel?: string;
   blockedLabel?: string;
+  onClear?: () => void;
 }
 
 export function ThroughputChart({
   samples,
   okLabel = "200 OK",
   blockedLabel = "429 / 503",
+  onClear,
 }: ThroughputChartProps) {
   const maxVal = Math.max(
     1,
@@ -37,6 +42,19 @@ export function ThroughputChart({
             <span className="size-2 rounded-xs bg-destructive inline-block" />
             {blockedLabel}
           </span>
+          {onClear && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="xs"
+              onClick={onClear}
+              className="h-5 px-1.5 text-[10px] gap-1 text-muted-foreground hover:text-foreground"
+              title="Clear timeline"
+            >
+              <RotateCcw className="size-2.5" />
+              Clear
+            </Button>
+          )}
         </div>
       </div>
 

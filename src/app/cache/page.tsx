@@ -34,20 +34,24 @@ export default function CacheOverviewPage() {
   });
 
   const refreshAll = React.useCallback(async () => {
-    const entries = await Promise.all(
-      CACHE_ALGORITHMS.map(async (c) => {
-        const res = await fetch(`/api/cache/${c.id}?key=compare`, {
-          cache: "no-store",
-        });
-        const data = res.ok ? await res.json() : null;
-        return [c.id, (data?.snapshot as CacheSnapshot) ?? null] as const;
-      })
-    );
-    setSnaps((prev) => {
-      const next = { ...prev };
-      for (const [id, snap] of entries) next[id] = snap;
-      return next;
-    });
+    try {
+      const entries = await Promise.all(
+        CACHE_ALGORITHMS.map(async (c) => {
+          const res = await fetch(`/api/cache/${c.id}?key=compare`, {
+            cache: "no-store",
+          });
+          const data = res.ok ? await res.json() : null;
+          return [c.id, (data?.snapshot as CacheSnapshot) ?? null] as const;
+        })
+      );
+      setSnaps((prev) => {
+        const next = { ...prev };
+        for (const [id, snap] of entries) next[id] = snap;
+        return next;
+      });
+    } catch {
+      // Ignore transient/aborted poll errors
+    }
   }, []);
 
   React.useEffect(() => {

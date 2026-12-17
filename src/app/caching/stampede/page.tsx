@@ -38,14 +38,18 @@ export default function CacheStampedePage() {
   const [outcomes, setOutcomes] = React.useState<CallerOutcome[]>([]);
 
   const fetchState = React.useCallback(async () => {
-    const res = await fetch("/api/cache/stampede", { cache: "no-store" });
-    if (!res.ok) return;
-    const data = await res.json();
-    setRemainingTtlMs(data.remainingTtlMs ?? 0);
-    setTtlMs(data.ttlMs ?? 8000);
-    setDbQueries(data.dbQueries ?? 0);
-    setCoalescedHits(data.coalescedHits ?? 0);
-    setCacheHits(data.cacheHits ?? 0);
+    try {
+      const res = await fetch("/api/cache/stampede", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = await res.json();
+      setRemainingTtlMs(data.remainingTtlMs ?? 0);
+      setTtlMs(data.ttlMs ?? 8000);
+      setDbQueries(data.dbQueries ?? 0);
+      setCoalescedHits(data.coalescedHits ?? 0);
+      setCacheHits(data.cacheHits ?? 0);
+    } catch {
+      // Ignore transient/aborted poll errors
+    }
   }, []);
 
   React.useEffect(() => {

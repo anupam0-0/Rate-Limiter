@@ -39,13 +39,17 @@ export default function RetryJitterPage() {
 
   const runSimulation = React.useCallback(
     async (strat = strategy, c = clients, r = maxRetries) => {
-      const res = await fetch("/api/resilience/retry-jitter", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ strategy: strat, clients: c, maxRetries: r }),
-      });
-      if (res.ok) {
-        setResult(await res.json());
+      try {
+        const res = await fetch("/api/resilience/retry-jitter", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ strategy: strat, clients: c, maxRetries: r }),
+        });
+        if (res.ok) {
+          setResult(await res.json());
+        }
+      } catch {
+        // Ignore transient/aborted errors
       }
     },
     [strategy, clients, maxRetries]

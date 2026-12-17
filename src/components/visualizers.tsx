@@ -301,6 +301,24 @@ function SlidingWindowLogVisualizer({
   const windowMs = Number(decision?.state?.windowMs ?? 10000);
   const now = decision?.timestamp ?? 0;
 
+  const offsets = [0, -14, 14, -28, 28, -40, 40];
+  let clusterSlot = 0;
+  let prevTs = -Infinity;
+  let sameTsCount = 0;
+  const positioned = logs.map((ts) => {
+    const age = Math.max(0, now - ts);
+    const pct = Math.min(97, Math.max(3, (1 - age / windowMs) * 100));
+    sameTsCount = ts === prevTs ? sameTsCount + 1 : 0;
+    if (ts - prevTs < 250) {
+      clusterSlot += 1;
+    } else {
+      clusterSlot = 0;
+    }
+    prevTs = ts;
+    const yOffset = offsets[clusterSlot % offsets.length];
+    return { ts, key: `${ts}-${sameTsCount}`, age, pct, yOffset };
+  });
+
   return (
     <div className="flex flex-col gap-4 py-4 max-w-lg mx-auto w-full">
       <div className="flex justify-between text-xs font-mono text-muted-foreground">
@@ -312,25 +330,21 @@ function SlidingWindowLogVisualizer({
       </div>
 
       {/* Rolling Timeline */}
-      <div className="relative h-20 rounded-xl border bg-muted/20 overflow-hidden px-3 flex items-center">
+      <div className="relative h-28 rounded-xl border bg-muted/20 overflow-hidden px-3 flex items-center">
         <div className="absolute inset-x-0 top-1/2 h-px bg-border" />
         <AnimatePresence>
-          {logs.map((ts, idx) => {
-            const age = Math.max(0, now - ts);
-            const pct = Math.min(98, Math.max(2, (1 - age / windowMs) * 100));
-            return (
-              <motion.div
-                key={`${ts}-${idx}`}
-                initial={{ scale: 0, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1, left: `${pct}%` }}
-                exit={{ scale: 0, opacity: 0 }}
-                transition={{ type: "spring", stiffness: 300, damping: 25 }}
-                style={{ left: `${pct}%` }}
-                className="absolute -translate-x-1/2 size-4 rounded-full bg-amber-500 border-2 border-background shadow-sm"
-                title={`${(age / 1000).toFixed(2)}s ago`}
-              />
-            );
-          })}
+          {positioned.map(({ key, age, pct, yOffset }, idx) => (
+            <motion.div
+              key={key}
+              initial={{ scale: 0, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1, left: `${pct}%`, y: yOffset }}
+              exit={{ scale: 0, opacity: 0 }}
+              transition={{ type: "spring", stiffness: 300, damping: 25 }}
+              style={{ left: `${pct}%` }}
+              className="absolute -translate-x-1/2 size-3.5 rounded-full bg-amber-500 border-2 border-background shadow-sm"
+              title={`Req #${idx + 1} · ${(age / 1000).toFixed(2)}s ago`}
+            />
+          ))}
         </AnimatePresence>
       </div>
 

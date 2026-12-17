@@ -6,7 +6,11 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "typecheck": "tsc --noEmit",
+    "format": "bunx prettier --write \"src/**/*.{ts,tsx,css}\"",
+    "format:check": "bunx prettier --check \"src/**/*.{ts,tsx,css}\"",
+    "test": "bun test"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

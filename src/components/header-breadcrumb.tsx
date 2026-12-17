@@ -11,7 +11,8 @@ interface RouteInfo {
 }
 
 const ROUTE_META: Record<string, RouteInfo> = {
-  "/": { section: "Rate Limiters", title: "Overview & Compare", endpoint: "/api/rate-limit/[algorithm]" },
+  "/": { section: "Traffic Lab", title: "Home" },
+  "/rate-limit": { section: "Rate Limiters", title: "Overview & Compare", endpoint: "/api/rate-limit/[algorithm]" },
   "/token-bucket": { section: "Rate Limiters", title: "Token Bucket", endpoint: "/api/rate-limit/token-bucket" },
   "/leaky-bucket": { section: "Rate Limiters", title: "Leaky Bucket", endpoint: "/api/rate-limit/leaky-bucket" },
   "/fixed-window": { section: "Rate Limiters", title: "Fixed Window Counter", endpoint: "/api/rate-limit/fixed-window" },

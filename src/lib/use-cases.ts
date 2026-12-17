@@ -11,7 +11,7 @@ export interface SystemUseCase {
 }
 
 export const USE_CASES_BY_PATH: Record<string, SystemUseCase[]> = {
-  "/": [
+  "/rate-limit": [
     {
       title: "API Gateway Edge Protection",
       where: "Cloudflare, Kong, or AWS API Gateway in front of microservices.",

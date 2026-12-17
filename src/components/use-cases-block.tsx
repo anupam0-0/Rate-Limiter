@@ -5,7 +5,6 @@ import { usePathname } from "next/navigation";
 import { Compass } from "lucide-react";
 
 import { USE_CASES_BY_PATH } from "@/lib/use-cases";
-import { UseCaseSvg } from "@/components/use-case-svg";
 import {
   Card,
   CardContent,
@@ -13,7 +12,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 
 export function UseCasesBlock() {
   const pathname = usePathname();
@@ -24,41 +22,29 @@ export function UseCasesBlock() {
   return (
     <section className="mt-8 pt-6 border-t">
       <Card>
-        <CardHeader className="pb-3">
-          <div className="flex items-center justify-between gap-2 flex-wrap">
-            <CardTitle className="text-base flex items-center gap-2">
-              <Compass className="size-4 text-emerald-500" />
-              System Design Use Cases
-            </CardTitle>
-            <Badge variant="outline" className="font-mono text-[10px]">
-              Visual Flows · Where · When · How
-            </Badge>
-          </div>
+        <CardHeader className="pb-4">
+          <CardTitle className="text-base flex items-center gap-2">
+            <Compass className="size-4 text-emerald-500" />
+            System Design Use Cases
+          </CardTitle>
           <CardDescription>
-            Real-world production architectures where this pattern is applied
+            Where, when, and how this pattern is used in production systems
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4 md:grid-cols-3">
           {cases.map((uc, idx) => (
             <div
               key={uc.title}
-              className="rounded-xl border bg-muted/20 p-3.5 space-y-3 text-xs flex flex-col"
+              className="rounded-xl border bg-muted/20 p-4 space-y-2.5 text-sm"
             >
-              <div className="font-semibold text-foreground flex items-center gap-2">
-                <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-primary/10 text-primary">
+              <div className="font-semibold text-foreground flex items-center gap-2.5">
+                <span className="font-mono text-xs px-2 py-0.5 rounded bg-primary/10 text-primary">
                   0{idx + 1}
                 </span>
-                <span className="truncate">{uc.title}</span>
+                <span>{uc.title}</span>
               </div>
 
-              <UseCaseSvg
-                nodes={uc.diagram.nodes}
-                edges={uc.diagram.edges}
-                accent={uc.diagram.accent}
-                idSuffix={`${pathname.replace(/\W+/g, "-")}-${idx}`}
-              />
-
-              <div className="space-y-1.5 text-muted-foreground">
+              <div className="space-y-1.5 text-xs md:text-sm text-muted-foreground pl-1">
                 <p>
                   <strong className="text-foreground">Where:</strong> {uc.where}
                 </p>

@@ -12,6 +12,7 @@ import { Separator } from "@/components/ui/separator";
 import { AppSidebar } from "@/components/app-sidebar";
 import { HeaderBreadcrumb } from "@/components/header-breadcrumb";
 import { UseCasesBlock } from "@/components/use-cases-block";
+import { AgentationToolbar } from "@/components/agentation-toolbar";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -56,6 +57,7 @@ export default function RootLayout({
             </SidebarInset>
           </SidebarProvider>
         </TooltipProvider>
+        <AgentationToolbar />
       </body>
     </html>
   );

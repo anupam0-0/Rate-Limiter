@@ -29,12 +29,16 @@ export default function CircuitBreakerPage() {
   const [logs, setLogs] = React.useState<CircuitDecision[]>([]);
 
   const fetchSnap = React.useCallback(async () => {
-    const res = await fetch("/api/resilience/circuit-breaker", {
-      cache: "no-store",
-    });
-    if (res.ok) {
-      const data = await res.json();
-      setSnap(data.snapshot);
+    try {
+      const res = await fetch("/api/resilience/circuit-breaker", {
+        cache: "no-store",
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setSnap(data.snapshot);
+      }
+    } catch {
+      // Ignore transient/aborted poll errors
     }
   }, []);
 
