@@ -192,7 +192,7 @@ export function LBPlayground({ algorithm, pros, cons }: LBPlaygroundProps) {
           </p>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap shrink-0 md:justify-end">
           <Button onClick={() => sendRequests(1)} className="gap-1.5">
             <Send className="size-3.5" />
             Send Request
