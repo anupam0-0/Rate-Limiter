@@ -25,7 +25,10 @@ interface PipelineState {
   lb: LoadBalancerEngine;
   cache: CacheEngine;
   cb: CircuitBreakerEngine;
+  rateLimiterEnabled: boolean;
   cacheEnabled: boolean;
+  lbEnabled: boolean;
+  resilienceEnabled: boolean;
   cacheKey: string;
   cacheVersion: number;
   cacheExpiresAt: number;
@@ -61,7 +64,10 @@ function getPipeline(): PipelineState {
       lb: new LoadBalancerEngine("round-robin"),
       cache: createCache("lru", 4),
       cb: new CircuitBreakerEngine(),
+      rateLimiterEnabled: true,
       cacheEnabled: true,
+      lbEnabled: true,
+      resilienceEnabled: true,
       cacheKey: "item:A",
       cacheVersion: 1,
       cacheExpiresAt: 0,
@@ -75,6 +81,15 @@ function getPipeline(): PipelineState {
       retriesUsed: 0,
     };
   }
+  if (typeof globalPipeline.__fullTrafficPipeline.rateLimiterEnabled !== "boolean") {
+    globalPipeline.__fullTrafficPipeline.rateLimiterEnabled = true;
+  }
+  if (typeof globalPipeline.__fullTrafficPipeline.lbEnabled !== "boolean") {
+    globalPipeline.__fullTrafficPipeline.lbEnabled = true;
+  }
+  if (typeof globalPipeline.__fullTrafficPipeline.resilienceEnabled !== "boolean") {
+    globalPipeline.__fullTrafficPipeline.resilienceEnabled = true;
+  }
   return globalPipeline.__fullTrafficPipeline;
 }
 
@@ -83,6 +98,9 @@ function buildSnapshot(p: PipelineState, now = Date.now()) {
   const remainingTtlMs = Math.max(0, p.cacheExpiresAt - now);
   const cacheSnap = p.cache.snapshot();
   return {
+    rateLimiterEnabled: p.rateLimiterEnabled,
+    lbEnabled: p.lbEnabled,
+    resilienceEnabled: p.resilienceEnabled,
     rateAlgo: p.rateAlgo,
     lbAlgo: p.lbAlgo,
     cacheAlgo: p.cacheAlgo,
@@ -182,18 +200,20 @@ export async function POST(request: NextRequest) {
 
   for (let i = 0; i < count; i++) {
     // 1. Edge Rate Limiter
-    const rl = p.limiter.consume(now);
-    if (!rl.allowed) {
-      traces.push({
-        finalStatus: 429,
-        stoppedAt: "rate-limiter",
-        cacheHit: false,
-        serverId: null,
-        serverName: null,
-        dbHit: false,
-        message: `429 Blocked by ${p.rateAlgo}`,
-      });
-      continue;
+    if (p.rateLimiterEnabled) {
+      const rl = p.limiter.consume(now);
+      if (!rl.allowed) {
+        traces.push({
+          finalStatus: 429,
+          stoppedAt: "rate-limiter",
+          cacheHit: false,
+          serverId: null,
+          serverName: null,
+          dbHit: false,
+          message: `429 Blocked by ${p.rateAlgo}`,
+        });
+        continue;
+      }
     }
 
     // 2. Cache Layer + Stampede Protection
@@ -246,68 +266,80 @@ export async function POST(request: NextRequest) {
     }
 
     // 3. Load Balancer -> App Server
-    const lbRes = p.lb.route("192.168.1.42", now);
-    if (!lbRes.allowed || !lbRes.serverId) {
-      traces.push({
-        finalStatus: 503,
-        stoppedAt: "load-balancer",
-        cacheHit: false,
-        serverId: null,
-        serverName: null,
-        dbHit: false,
-        message: "503 No healthy App Servers available",
-      });
-      continue;
+    let serverId: string | null = null;
+    let serverName = "Direct";
+    if (p.lbEnabled) {
+      const lbRes = p.lb.route("192.168.1.42", now);
+      if (!lbRes.allowed || !lbRes.serverId) {
+        traces.push({
+          finalStatus: 503,
+          stoppedAt: "load-balancer",
+          cacheHit: false,
+          serverId: null,
+          serverName: null,
+          dbHit: false,
+          message: "503 No healthy App Servers available",
+        });
+        continue;
+      }
+      serverId = lbRes.serverId;
+      serverName = lbRes.serverName ?? lbRes.serverId;
     }
 
-    // 4. Bulkhead Concurrency Check
-    p.bulkheadCompletions = p.bulkheadCompletions.filter((t) => t > now);
-    if (p.bulkheadCompletions.length >= p.bulkheadMax) {
-      traces.push({
-        finalStatus: 429,
-        stoppedAt: "bulkhead",
-        cacheHit: false,
-        serverId: lbRes.serverId,
-        serverName: lbRes.serverName,
-        dbHit: false,
-        message: `429 Bulkhead full (${p.bulkheadMax}/${p.bulkheadMax}) at ${lbRes.serverName}`,
-      });
-      continue;
-    }
-    p.bulkheadCompletions.push(now + 900);
+    // 4. Bulkhead Concurrency Check + 5. Circuit Breaker + Retry/Jitter
+    let upstreamSuccess = true;
+    if (p.resilienceEnabled) {
+      p.bulkheadCompletions = p.bulkheadCompletions.filter((t) => t > now);
+      if (p.bulkheadCompletions.length >= p.bulkheadMax) {
+        traces.push({
+          finalStatus: 429,
+          stoppedAt: "bulkhead",
+          cacheHit: false,
+          serverId,
+          serverName,
+          dbHit: false,
+          message: `429 Bulkhead full (${p.bulkheadMax}/${p.bulkheadMax}) at ${serverName}`,
+        });
+        continue;
+      }
+      p.bulkheadCompletions.push(now + 900);
 
-    // 5. Circuit Breaker + Retry/Jitter -> Database
-    let cbRes = p.cb.execute(undefined, now);
-    if (cbRes.allowed && !cbRes.upstreamSuccess && p.retryStrategy !== "none") {
-      p.retriesUsed += 1;
-      cbRes = p.cb.execute(undefined, now);
-    }
+      let cbRes = p.cb.execute(undefined, now);
+      if (cbRes.allowed && !cbRes.upstreamSuccess && p.retryStrategy !== "none") {
+        p.retriesUsed += 1;
+        cbRes = p.cb.execute(undefined, now);
+      }
 
-    if (!cbRes.allowed) {
-      traces.push({
-        finalStatus: 503,
-        stoppedAt: "circuit-breaker",
-        cacheHit: false,
-        serverId: lbRes.serverId,
-        serverName: lbRes.serverName,
-        dbHit: false,
-        message: `503 Circuit OPEN — ${lbRes.serverName} fast-failed`,
-      });
-      continue;
+      if (!cbRes.allowed) {
+        traces.push({
+          finalStatus: 503,
+          stoppedAt: "circuit-breaker",
+          cacheHit: false,
+          serverId,
+          serverName,
+          dbHit: false,
+          message: `503 Circuit OPEN — ${serverName} fast-failed`,
+        });
+        continue;
+      }
+      upstreamSuccess = cbRes.upstreamSuccess;
+    } else {
+      const failRate = p.cb.snapshot(now).simulatedFailureRate;
+      upstreamSuccess = Math.random() * 100 >= failRate;
     }
 
     // 6. Database Query
     p.dbQueries += 1;
-    if (!cbRes.upstreamSuccess) {
+    if (!upstreamSuccess) {
       p.dbErrors += 1;
       traces.push({
         finalStatus: 502,
         stoppedAt: "database",
         cacheHit: false,
-        serverId: lbRes.serverId,
-        serverName: lbRes.serverName,
+        serverId,
+        serverName,
         dbHit: true,
-        message: `502 DB error via ${lbRes.serverName} (${p.retryStrategy})`,
+        message: `502 DB error via ${serverName} (${p.resilienceEnabled ? p.retryStrategy : "no-resilience"})`,
       });
       continue;
     }
@@ -321,10 +353,10 @@ export async function POST(request: NextRequest) {
       finalStatus: 200,
       stoppedAt: "database",
       cacheHit: false,
-      serverId: lbRes.serverId,
-      serverName: lbRes.serverName,
+      serverId,
+      serverName,
       dbHit: true,
-      message: `200 OK → ${lbRes.serverName} → DB v${p.dbVersion} (${p.cachePattern})`,
+      message: `200 OK → ${serverName} → DB v${p.dbVersion}${p.cacheEnabled ? ` (${p.cachePattern})` : ""}`,
     });
   }
 
@@ -362,7 +394,10 @@ export async function PATCH(request: NextRequest) {
   if (typeof body.cacheKey === "string") p.cacheKey = body.cacheKey;
   if (typeof body.toggleHealth === "string") p.lb.toggleServerHealth(body.toggleHealth);
   if (typeof body.failureRate === "number") p.cb.configure({ simulatedFailureRate: body.failureRate });
+  if (typeof body.rateLimiterEnabled === "boolean") p.rateLimiterEnabled = body.rateLimiterEnabled;
   if (typeof body.cacheEnabled === "boolean") p.cacheEnabled = body.cacheEnabled;
+  if (typeof body.lbEnabled === "boolean") p.lbEnabled = body.lbEnabled;
+  if (typeof body.resilienceEnabled === "boolean") p.resilienceEnabled = body.resilienceEnabled;
   if (body.expireCache) {
     p.cache.reset();
     p.cacheExpiresAt = 0;
@@ -371,6 +406,10 @@ export async function PATCH(request: NextRequest) {
     p.bulkheadMax = Math.max(1, Math.min(12, body.bulkheadMax));
   }
   if (body.reset) {
+    p.rateLimiterEnabled = true;
+    p.cacheEnabled = true;
+    p.lbEnabled = true;
+    p.resilienceEnabled = true;
     p.limiter.reset();
     p.lb.reset();
     p.cache.reset();

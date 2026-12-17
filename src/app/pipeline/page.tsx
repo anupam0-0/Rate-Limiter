@@ -253,6 +253,9 @@ function StageInfoButton({
 }
 
 export default function PipelinePage() {
+  const [rateLimiterEnabled, setRateLimiterEnabled] = React.useState(true);
+  const [lbEnabled, setLbEnabled] = React.useState(true);
+  const [resilienceEnabled, setResilienceEnabled] = React.useState(true);
   const [rateAlgo, setRateAlgo] = React.useState<AlgorithmId>("token-bucket");
   const [lbAlgo, setLbAlgo] = React.useState<LoadBalancerId>("round-robin");
   const [cacheAlgo, setCacheAlgo] = React.useState<CacheAlgorithmId>("lru");
@@ -289,6 +292,9 @@ export default function PipelinePage() {
   const [pulseKey, setPulseKey] = React.useState(0);
 
   const applyData = React.useCallback((data: Record<string, unknown>) => {
+    if (typeof data.rateLimiterEnabled === "boolean") setRateLimiterEnabled(data.rateLimiterEnabled);
+    if (typeof data.lbEnabled === "boolean") setLbEnabled(data.lbEnabled);
+    if (typeof data.resilienceEnabled === "boolean") setResilienceEnabled(data.resilienceEnabled);
     if (data.rateAlgo) setRateAlgo(data.rateAlgo as AlgorithmId);
     if (data.lbAlgo) setLbAlgo(data.lbAlgo as LoadBalancerId);
     if (data.cacheAlgo) setCacheAlgo(data.cacheAlgo as CacheAlgorithmId);
@@ -414,10 +420,13 @@ export default function PipelinePage() {
 
       {/* Live SVG Architecture Diagram */}
       <PipelineDiagram
+        rateLimiterEnabled={rateLimiterEnabled}
         rateRemaining={rl?.remaining ?? 12}
         rateLimit={rl?.limit ?? 12}
         cacheEnabled={cache.enabled}
         cacheValue={cache.value}
+        lbEnabled={lbEnabled}
+        resilienceEnabled={resilienceEnabled}
         circuitState={cb?.state ?? "CLOSED"}
         bulkheadActive={bulkhead.active}
         bulkheadMax={bulkhead.max}
@@ -435,10 +444,16 @@ export default function PipelinePage() {
           <CardHeader className="pb-2">
             <CardTitle className="text-sm flex items-center justify-between">
               <span>1. Rate Limiter (All 5)</span>
-              <StageInfoButton info={STAGE_INFO.rateLimiter} />
+              <div className="flex items-center gap-2">
+                <Switch
+                  checked={rateLimiterEnabled}
+                  onCheckedChange={(v) => patchPipeline({ rateLimiterEnabled: v })}
+                />
+                <StageInfoButton info={STAGE_INFO.rateLimiter} />
+              </div>
             </CardTitle>
             <CardDescription className="text-xs font-mono">
-              {rl?.remaining ?? 0} / {rl?.limit ?? 12} left
+              {rateLimiterEnabled ? `${rl?.remaining ?? 0} / ${rl?.limit ?? 12} left` : "OFF (bypassed)"}
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-wrap gap-1.5">
@@ -461,10 +476,16 @@ export default function PipelinePage() {
           <CardHeader className="pb-2">
             <CardTitle className="text-sm flex items-center justify-between">
               <span>3. Load Balancer (All 5)</span>
-              <StageInfoButton info={STAGE_INFO.loadBalancer} />
+              <div className="flex items-center gap-2">
+                <Switch
+                  checked={lbEnabled}
+                  onCheckedChange={(v) => patchPipeline({ lbEnabled: v })}
+                />
+                <StageInfoButton info={STAGE_INFO.loadBalancer} />
+              </div>
             </CardTitle>
             <CardDescription className="text-xs font-mono">
-              Active: {lbAlgo}
+              {lbEnabled ? `Active: ${lbAlgo}` : "OFF (direct)"}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-2.5">
@@ -503,10 +524,16 @@ export default function PipelinePage() {
           <CardHeader className="pb-2">
             <CardTitle className="text-sm flex items-center justify-between">
               <span>4. Resilience & DB</span>
-              <StageInfoButton info={STAGE_INFO.resilience} />
+              <div className="flex items-center gap-2">
+                <Switch
+                  checked={resilienceEnabled}
+                  onCheckedChange={(v) => patchPipeline({ resilienceEnabled: v })}
+                />
+                <StageInfoButton info={STAGE_INFO.resilience} />
+              </div>
             </CardTitle>
             <CardDescription className="text-xs font-mono">
-              CB: {cb?.state ?? "CLOSED"} · DB v{db.version ?? 1} ({db.queries}q)
+              {resilienceEnabled ? `CB: ${cb?.state ?? "CLOSED"}` : "Resilience: OFF"} · DB v{db.version ?? 1} ({db.queries}q)
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3 text-xs">
