@@ -99,9 +99,6 @@ export default function CacheOverviewPage() {
     >
       <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
         <div className="space-y-1.5">
-          <Badge variant="outline" className="font-mono text-xs">
-            Interactive Lab · 5 Cache Policies
-          </Badge>
           <h1 className="text-3xl font-bold tracking-tight">
             Cache Eviction Algorithms
           </h1>

@@ -88,15 +88,11 @@ export default function CacheTypesPage() {
       className="space-y-6"
     >
       <div className="space-y-1.5">
-        <Badge variant="outline" className="font-mono text-xs">
-          Multi-Tier Caching Architecture
-        </Badge>
         <h1 className="text-2xl md:text-3xl font-bold tracking-tight">
           Types of Caches
         </h1>
         <p className="text-sm text-muted-foreground max-w-2xl">
-          Click any tier below to simulate a <strong>Cache HIT</strong> at that
-          layer and inspect the cumulative request latency and origin offload.
+          Click any tier to simulate a cache hit and inspect cumulative latency and origin offload.
         </p>
       </div>
 

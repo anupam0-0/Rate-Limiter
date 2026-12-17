@@ -74,5 +74,13 @@ describe("Resilience Engines", () => {
     const first = ring.lookup("user:101");
     const second = ring.lookup("user:101");
     expect(first?.nodeId).toBe(second?.nodeId);
+
+    const beforeRing = ring.snapshot().ring.map((p) => p.hash);
+    ring.shuffle();
+    const shuffledRing = ring.snapshot().ring.map((p) => p.hash);
+    expect(shuffledRing).not.toEqual(beforeRing);
+
+    ring.reset();
+    expect(ring.snapshot().ring.map((p) => p.hash)).toEqual(beforeRing);
   });
 });

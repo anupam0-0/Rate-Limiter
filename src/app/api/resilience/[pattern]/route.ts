@@ -131,6 +131,7 @@ export async function PATCH(
     case "consistent-hash": {
       const ring = getRing();
       if (body.reset) ring.reset();
+      if (body.shuffle) ring.shuffle();
       if (typeof body.toggleNode === "string") ring.toggleNode(body.toggleNode);
       if (typeof body.vnodes === "number") ring.setVnodes(body.vnodes);
       return NextResponse.json(ring.snapshot(body.key));

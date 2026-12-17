@@ -4,7 +4,6 @@ import * as React from "react";
 import Link from "next/link";
 import { motion } from "motion/react";
 import {
-  Activity,
   ArrowRight,
   Database,
   Gauge,
@@ -92,28 +91,13 @@ export default function LandingPage() {
     >
       {/* Hero */}
       <div className="rounded-2xl border bg-gradient-to-br from-card via-card to-muted/30 p-6 md:p-8 space-y-5">
-        <div className="flex items-center gap-2 flex-wrap">
-          <Badge variant="secondary" className="font-mono text-xs gap-1.5">
-            <Activity className="size-3 text-emerald-500" />
-            Bun · Next.js 16 · shadcn/ui · Motion
-          </Badge>
-          <Badge variant="outline" className="font-mono text-xs">
-            25+ Interactive Labs
-          </Badge>
-        </div>
-
         <div className="space-y-2 max-w-3xl">
           <h1 className="text-3xl md:text-4xl font-bold tracking-tight">
             Traffic Lab — Interactive Distributed Systems
           </h1>
-          <p className="text-sm md:text-base text-muted-foreground leading-relaxed">
-            Experiment with real backend engines for{" "}
-            <strong className="text-foreground">Rate Limiting</strong>,{" "}
-            <strong className="text-foreground">Load Balancing</strong>,{" "}
-            <strong className="text-foreground">Caching</strong>, and{" "}
-            <strong className="text-foreground">Resilience</strong>—all backed
-            by live Next.js API routes, Motion visualizations, and an end-to-end
-            6-stage request pipeline.
+          <p className="text-sm text-muted-foreground leading-relaxed">
+            Interactive labs for Rate Limiting, Load Balancing, Caching, and
+            Resilience—plus an end-to-end 6-stage request pipeline.
           </p>
         </div>
 

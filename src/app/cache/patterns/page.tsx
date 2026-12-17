@@ -190,9 +190,6 @@ export default function CachePatternsPage() {
     >
       <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
         <div className="space-y-1.5">
-          <Badge variant="outline" className="font-mono text-xs">
-            Read & Write Strategies
-          </Badge>
           <h1 className="text-2xl md:text-3xl font-bold tracking-tight">
             Cache Patterns
           </h1>

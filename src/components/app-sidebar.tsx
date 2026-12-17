@@ -177,9 +177,9 @@ export function AppSidebar() {
     architecture: true,
   });
   const [openAlgoGroups, setOpenAlgoGroups] = React.useState<Record<string, boolean>>({
-    "rate-limiters": true,
-    "load-balancers": true,
-    cache: true,
+    "rate-limiters": false,
+    "load-balancers": false,
+    cache: false,
   });
 
   React.useEffect(() => {
@@ -201,7 +201,7 @@ export function AppSidebar() {
 
   return (
     <Sidebar collapsible="icon" variant="inset">
-      <SidebarHeader className="px-3 py-3">
+      <SidebarHeader className="px-2 py-3">
         <Link href="/" className="flex items-center gap-2.5 group">
           <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-sm">
             <Activity className="size-4" />
@@ -217,15 +217,15 @@ export function AppSidebar() {
         </Link>
       </SidebarHeader>
 
-      <SidebarSeparator />
+      <SidebarSeparator className="mx-0" />
 
       <SidebarContent>
         {NAV_SECTIONS.map((section, idx) => {
           const isOpen = openSections[section.id] ?? true;
           return (
             <React.Fragment key={section.id}>
-              {idx > 0 && <SidebarSeparator />}
-              <SidebarGroup>
+              {idx > 0 && <SidebarSeparator className="mx-0" />}
+              <SidebarGroup className="px-0">
                 <SidebarGroupLabel
                   render={
                     <button
@@ -278,13 +278,13 @@ export function AppSidebar() {
                                   tooltip={item.title}
                                   className="relative z-10 data-[active=true]:bg-transparent flex items-center justify-between w-full"
                                 >
-                                  <span className="flex items-center gap-2 truncate">
+                                  <span className="flex min-w-0 items-center gap-2 truncate">
                                     <Icon className={`size-4 shrink-0 ${item.iconClass ?? ""}`} />
                                     <span className="truncate">{item.title}</span>
                                   </span>
                                   <Badge
                                     variant="secondary"
-                                    className="ml-auto h-4 px-1.5 text-[10px] font-mono group-data-[collapsible=icon]:hidden"
+                                    className="ml-auto shrink-0 h-4 px-1.5 text-[10px] font-mono group-data-[collapsible=icon]:hidden"
                                   >
                                     {item.badge}
                                   </Badge>
@@ -294,7 +294,7 @@ export function AppSidebar() {
                           })}
 
                           {section.algoGroup && (() => {
-                            const groupOpen = openAlgoGroups[section.id] ?? true;
+                            const groupOpen = openAlgoGroups[section.id] ?? false;
                             const GroupIcon = section.algoGroup.icon;
                             return (
                               <SidebarMenuItem>
@@ -303,7 +303,7 @@ export function AppSidebar() {
                                   tooltip={section.algoGroup.label}
                                   className="flex items-center justify-between w-full cursor-pointer"
                                 >
-                                  <span className="flex items-center gap-2 truncate">
+                                  <span className="flex min-w-0 items-center gap-2 truncate">
                                     <GroupIcon className={`size-4 shrink-0 ${section.algoGroup.iconClass}`} />
                                     <span className="truncate">{section.algoGroup.label}</span>
                                   </span>
@@ -336,13 +336,13 @@ export function AppSidebar() {
                                                 isActive={isSubActive}
                                                 className="flex items-center justify-between w-full"
                                               >
-                                                <span className="flex items-center gap-2 truncate">
+                                                <span className="flex min-w-0 items-center gap-2 truncate">
                                                   <SubIcon className="size-3.5 shrink-0" />
                                                   <span className="truncate">{sub.title}</span>
                                                 </span>
                                                 <Badge
                                                   variant="secondary"
-                                                  className="ml-auto h-4 px-1 text-[9px] font-mono"
+                                                  className="ml-auto shrink-0 h-4 px-1 text-[9px] font-mono"
                                                 >
                                                   {sub.badge}
                                                 </Badge>
@@ -368,7 +368,7 @@ export function AppSidebar() {
         })}
       </SidebarContent>
 
-      <SidebarFooter className="p-3">
+      <SidebarFooter className="px-2 py-3">
         <div className="flex items-center justify-between gap-2 group-data-[collapsible=icon]:justify-center">
           <span className="text-xs text-muted-foreground group-data-[collapsible=icon]:hidden">
             Theme

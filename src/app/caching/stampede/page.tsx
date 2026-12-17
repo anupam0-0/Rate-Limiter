@@ -114,9 +114,7 @@ export default function CacheStampedePage() {
             </Badge>
           </div>
           <p className="text-sm text-muted-foreground max-w-2xl">
-            Fire {callers} concurrent requests at an expired cache key—compare
-            all {callers} slamming the DB under Cache-Aside vs. coalescing into
-            1 DB query with Singleflight & Probabilistic Early Expiration.
+            Fire {callers} concurrent requests at an expired key to compare Cache-Aside vs Singleflight and XFetch.
           </p>
         </div>
 

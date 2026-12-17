@@ -111,17 +111,11 @@ export default function CacheInvalidationPage() {
     >
       <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
         <div className="space-y-1.5">
-          <Badge variant="outline" className="font-mono text-xs">
-            Freshness & Stale Data Control
-          </Badge>
           <h1 className="text-2xl md:text-3xl font-bold tracking-tight">
             Cache Invalidation
           </h1>
           <p className="text-sm text-muted-foreground max-w-2xl">
-            Compare how <strong>TTL Expiry</strong>, <strong>Active Purge</strong>,{" "}
-            <strong>Write-Through Update</strong>, and{" "}
-            <strong>Surrogate Tag Invalidation</strong> keep multiple cached
-            representations in sync with the database.
+            Compare how TTL Expiry, Active Purge, Write-Through, and Surrogate Tag Invalidation keep cached keys in sync.
           </p>
         </div>
 

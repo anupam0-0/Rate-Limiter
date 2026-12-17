@@ -1,8 +1,9 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { motion, AnimatePresence } from "motion/react";
-import { Flame, Pencil, RotateCcw, Send, Zap } from "lucide-react";
+import { ArrowUpRight, Flame, Pencil, RotateCcw, Send, Zap } from "lucide-react";
 
 import { ALGORITHMS, type AlgorithmId, type RateLimitDecision } from "@/lib/rate-limiters/types";
 import { LOAD_BALANCERS, type BackendServer, type LoadBalancerId } from "@/lib/load-balancers/types";
@@ -32,6 +33,12 @@ import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 
 const firstVal = (v: number | readonly number[]) =>
   Array.isArray(v) ? v[0] : (v as number);
@@ -88,6 +95,162 @@ const RETRY_STRATEGIES: JitterStrategy[] = [
   "equal-jitter",
   "decorrelated-jitter",
 ];
+
+const STAGE_INFO = {
+  rateLimiter: {
+    title: "1. Rate Limiter",
+    what: [
+      { label: "Token Bucket", detail: "Refills tokens steadily; allows bursts up to bucket capacity." },
+      { label: "Leaky Bucket", detail: "Drains queued requests at a fixed rate; smooths spikes." },
+      { label: "Fixed Window", detail: "Simple per-window counter; fast O(1) but allows edge bursts." },
+      { label: "Sliding Log", detail: "Tracks exact request timestamps; 100% accurate, higher memory." },
+      { label: "Sliding Counter", detail: "Weighted 2-window counter; near-exact accuracy in O(1) memory." },
+      { label: "Counter (left)", detail: "Remaining budget before returning 429 Too Many Requests." },
+    ],
+    how: [
+      "Pick an algorithm, then click Burst 8× to test 200 vs 429 gating.",
+    ],
+    links: [
+      { label: "5-Way Compare", href: "/rate-limit" },
+      { label: "Token Bucket", href: "/token-bucket" },
+      { label: "Leaky Bucket", href: "/leaky-bucket" },
+      { label: "Fixed Window", href: "/fixed-window" },
+      { label: "Sliding Log", href: "/sliding-window-log" },
+      { label: "Sliding Counter", href: "/sliding-window-counter" },
+    ],
+  },
+  loadBalancer: {
+    title: "3. Load Balancer",
+    what: [
+      { label: "Round Robin", detail: "Cycles sequentially across healthy servers." },
+      { label: "Weighted RR", detail: "Routes proportionally by server weight/capacity." },
+      { label: "Least Conn", detail: "Picks the server with the fewest active in-flight requests." },
+      { label: "IP Hash", detail: "Hashes client IP for sticky routing to the same server." },
+      { label: "Random / P2C", detail: "Samples 2 random servers and picks the less busy one." },
+      { label: "SA–SD Buttons", detail: "Show each node's request count; click to toggle DOWN (red) or UP." },
+    ],
+    how: [
+      "Select a strategy, toggle a server DOWN, and send Burst 8× to watch failover.",
+    ],
+    links: [
+      { label: "LB Overview", href: "/lb" },
+      { label: "Round Robin", href: "/lb/round-robin" },
+      { label: "Weighted RR", href: "/lb/weighted-round-robin" },
+      { label: "Least Conn", href: "/lb/least-connections" },
+      { label: "IP Hash", href: "/lb/ip-hash" },
+      { label: "Random / P2C", href: "/lb/random" },
+    ],
+  },
+  resilience: {
+    title: "4. Resilience & DB",
+    what: [
+      { label: "CB (Circuit Breaker)", detail: "CLOSED (normal), OPEN (fail fast on outage), HALF-OPEN (recovery probe)." },
+      { label: "Retry / Jitter", detail: "Backoff strategy on DB failure (none, exponential, full/equal/decorrelated jitter)." },
+      { label: "DB Error Rate", detail: "Simulated % chance a DB query fails, triggering retries and CB trips." },
+      { label: "Bulkhead Max", detail: "Caps concurrent in-flight DB calls to isolate pool saturation." },
+    ],
+    how: [
+      "Raise DB Error Rate (e.g. 80%) + Burst 8× to trip CB OPEN; lower Bulkhead Max to test concurrency limits.",
+    ],
+    links: [
+      { label: "Circuit Breaker", href: "/resilience/circuit-breaker" },
+      { label: "Retry & Jitter", href: "/resilience/retry-jitter" },
+      { label: "Bulkhead", href: "/resilience/bulkhead" },
+      { label: "Consistent Hash", href: "/resilience/consistent-hash" },
+    ],
+  },
+  cache: {
+    title: "2. Cache (All Variations)",
+    what: [
+      { label: "Switch & Status", detail: "Toggle cache ON/OFF; view Hits (H), Misses (M), and COLD / FRESH / STALE." },
+      { label: "Eviction Algo", detail: "Which key to evict when full: LRU, LFU, FIFO, Clock, or ARC." },
+      { label: "Pattern", detail: "Who talks to DB: cache-aside, read/write-through, write-behind, write-around." },
+      { label: "Invalidation", detail: "How DB writes affect cache: ttl, purge, write-through, or surrogate-tag." },
+      { label: "Stampede", detail: "Coalesces concurrent misses (singleflight / xfetch) vs unprotected herd." },
+      { label: "Request Key", detail: "Target key (item:A–E) used by Read 1×, Burst 8×, and Write DB." },
+    ],
+    how: [
+      "Pick a key -> Read 1× (warm) -> Write DB (check FRESH/STALE), or Expire Cache + Burst 8× for stampede.",
+    ],
+    links: [
+      { label: "Cache Algos", href: "/cache" },
+      { label: "Cache Types", href: "/cache/types" },
+      { label: "Patterns", href: "/cache/patterns" },
+      { label: "Invalidation", href: "/cache/invalidation" },
+      { label: "Stampede", href: "/caching/stampede" },
+    ],
+  },
+};
+
+function StageInfoButton({
+  info,
+}: {
+  info: (typeof STAGE_INFO)[keyof typeof STAGE_INFO];
+}) {
+  return (
+    <Dialog>
+      <DialogTrigger
+        render={
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            aria-label={info.title}
+            className="border-0 p-0 size-auto text-muted-foreground hover:text-foreground hover:bg-transparent dark:hover:bg-transparent"
+          />
+        }
+      >
+        <span className="font-mono text-sm font-semibold leading-none">?</span>
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-xl bg-sidebar text-sidebar-foreground border-sidebar-border p-6">
+        <DialogTitle className="text-base font-semibold text-sidebar-foreground/90">
+          {info.title}
+        </DialogTitle>
+        <div className="space-y-4 text-sm leading-relaxed text-sidebar-foreground/85 pt-1">
+          <ul className="list-disc pl-5 space-y-1 text-muted-foreground">
+            {info.what.map((w) => (
+              <li key={w.label}>
+                <strong className="font-medium text-sidebar-foreground/85">
+                  {w.label}:
+                </strong>{" "}
+                {w.detail}
+              </li>
+            ))}
+          </ul>
+
+          <div className="space-y-1 text-muted-foreground">
+            <div className="text-xs font-semibold uppercase tracking-wider text-sidebar-foreground/75">
+              How to use
+            </div>
+            {info.how.map((step) => (
+              <p key={step}>{step}</p>
+            ))}
+          </div>
+
+          <div className="space-y-1.5 pt-2 border-t border-sidebar-border">
+            <div className="text-xs font-semibold uppercase tracking-wider text-sidebar-foreground/75">
+              Dedicated Labs
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {info.links.map((l) => (
+                <Button
+                  key={l.href}
+                  variant="outline"
+                  size="xs"
+                  nativeButton={false}
+                  render={<Link href={l.href} />}
+                  className="gap-1 font-mono text-[11px]"
+                >
+                  {l.label}
+                  <ArrowUpRight className="size-3" />
+                </Button>
+              ))}
+            </div>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
 
 export default function PipelinePage() {
   const [rateAlgo, setRateAlgo] = React.useState<AlgorithmId>("token-bucket");
@@ -197,17 +360,11 @@ export default function PipelinePage() {
     >
       <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
         <div className="space-y-1.5">
-          <Badge variant="outline" className="font-mono text-xs">
-            Full 6-Stage Distributed Architecture
-          </Badge>
           <h1 className="text-2xl md:text-3xl font-bold tracking-tight">
             End-to-End Request Pipeline
           </h1>
           <p className="text-sm text-muted-foreground max-w-2xl">
-            Mix and match <strong>all Rate Limiters</strong>,{" "}
-            <strong>all Cache Algos / Patterns / Invalidations / Stampede</strong>,{" "}
-            <strong>all Load Balancers</strong>, and{" "}
-            <strong>all Resilience strategies</strong>.
+            Mix and match Rate Limiters, Caching, Load Balancers, and Resilience in one 6-stage pipeline.
           </p>
         </div>
 
@@ -271,12 +428,15 @@ export default function PipelinePage() {
         pulseKey={pulseKey}
       />
 
-      {/* Stage Controls Row-Wise */}
-      <div className="grid gap-4 grid-cols-1 md:grid-cols-2 xl:grid-cols-4">
+      {/* Stage Controls Bento Grid */}
+      <div className="grid gap-4 grid-cols-1 md:grid-cols-2 xl:grid-cols-12">
         {/* 1. Rate Limiter */}
-        <Card>
+        <Card className="xl:col-span-4">
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm">1. Rate Limiter (All 5)</CardTitle>
+            <CardTitle className="text-sm flex items-center justify-between">
+              <span>1. Rate Limiter (All 5)</span>
+              <StageInfoButton info={STAGE_INFO.rateLimiter} />
+            </CardTitle>
             <CardDescription className="text-xs font-mono">
               {rl?.remaining ?? 0} / {rl?.limit ?? 12} left
             </CardDescription>
@@ -296,117 +456,13 @@ export default function PipelinePage() {
           </CardContent>
         </Card>
 
-        {/* 2. Cache Algos + Patterns + Invalidation + Stampede */}
-        <Card>
+        {/* 3. Load Balancer */}
+        <Card className="xl:col-span-4">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm flex items-center justify-between">
-              2. Cache (All Variations)
-              <Switch
-                checked={cache.enabled}
-                onCheckedChange={(v) => patchPipeline({ cacheEnabled: v })}
-              />
+              <span>3. Load Balancer (All 5)</span>
+              <StageInfoButton info={STAGE_INFO.loadBalancer} />
             </CardTitle>
-            <CardDescription className="text-xs font-mono">
-              {cache.hits}H / {cache.misses}M · {cache.stale ? "STALE" : cache.value ?? "COLD"}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-2.5 text-[10px]">
-            <div className="space-y-1">
-              <div className="text-muted-foreground font-mono">Eviction Algo</div>
-              <div className="flex flex-wrap gap-1">
-                {CACHE_ALGORITHMS.map((c) => (
-                  <Button
-                    key={c.id}
-                    size="xs"
-                    variant={cacheAlgo === c.id ? "default" : "outline"}
-                    onClick={() => patchPipeline({ cacheAlgo: c.id })}
-                    className="text-[10px] font-mono h-5 px-1.5"
-                  >
-                    {c.shortName}
-                  </Button>
-                ))}
-              </div>
-            </div>
-
-            <div className="space-y-1">
-              <div className="text-muted-foreground font-mono">Pattern</div>
-              <div className="flex flex-wrap gap-1">
-                {CACHE_PATTERNS.map((pt) => (
-                  <Button
-                    key={pt}
-                    size="xs"
-                    variant={cachePattern === pt ? "secondary" : "outline"}
-                    onClick={() => patchPipeline({ cachePattern: pt })}
-                    className="text-[9px] font-mono h-5 px-1.5"
-                  >
-                    {pt}
-                  </Button>
-                ))}
-              </div>
-            </div>
-
-            <div className="space-y-1">
-              <div className="text-muted-foreground font-mono">Invalidation</div>
-              <div className="flex flex-wrap gap-1">
-                {INVALIDATIONS.map((inv) => (
-                  <Button
-                    key={inv}
-                    size="xs"
-                    variant={cacheInvalidation === inv ? "secondary" : "outline"}
-                    onClick={() => patchPipeline({ cacheInvalidation: inv })}
-                    className="text-[9px] font-mono h-5 px-1.5"
-                  >
-                    {inv}
-                  </Button>
-                ))}
-              </div>
-            </div>
-
-            <div className="space-y-1">
-              <div className="text-muted-foreground font-mono">Stampede Protection</div>
-              <div className="flex flex-wrap gap-1">
-                {STAMPEDE_MODES.map((sm) => (
-                  <Button
-                    key={sm}
-                    size="xs"
-                    variant={stampedeMode === sm ? "secondary" : "outline"}
-                    onClick={() => patchPipeline({ stampedeMode: sm })}
-                    className="text-[9px] font-mono h-5 px-1.5"
-                  >
-                    {sm === "singleflight-xfetch" ? "xfetch" : sm}
-                  </Button>
-                ))}
-              </div>
-            </div>
-
-            <div className="space-y-1">
-              <div className="text-muted-foreground font-mono">
-                Target Cache Key (for Read / Write)
-              </div>
-              <div className="flex flex-wrap gap-1">
-                {CACHE_KEYS.map((k) => (
-                  <Button
-                    key={k}
-                    size="xs"
-                    variant={cacheKey === k ? "secondary" : "ghost"}
-                    onClick={() => {
-                      setCacheKey(k);
-                      patchPipeline({ cacheKey: k });
-                    }}
-                    className="text-[9px] font-mono h-5 px-1.5"
-                  >
-                    {k}
-                  </Button>
-                ))}
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* 3. Load Balancer */}
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm">3. Load Balancer (All 5)</CardTitle>
             <CardDescription className="text-xs font-mono">
               Active: {lbAlgo}
             </CardDescription>
@@ -443,15 +499,18 @@ export default function PipelinePage() {
         </Card>
 
         {/* 4. Guard, Retry/Jitter & Database */}
-        <Card>
+        <Card className="md:col-span-2 xl:col-span-4">
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm">4. Resilience & DB</CardTitle>
+            <CardTitle className="text-sm flex items-center justify-between">
+              <span>4. Resilience & DB</span>
+              <StageInfoButton info={STAGE_INFO.resilience} />
+            </CardTitle>
             <CardDescription className="text-xs font-mono">
               CB: {cb?.state ?? "CLOSED"} · DB v{db.version ?? 1} ({db.queries}q)
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3 text-xs">
-            <div className="space-y-1">
+            <div className="space-y-1.5">
               <div className="text-[10px] text-muted-foreground font-mono">
                 Retry / Jitter (on DB failure)
               </div>
@@ -460,7 +519,7 @@ export default function PipelinePage() {
                   <Button
                     key={rs}
                     size="xs"
-                    variant={retryStrategy === rs ? "secondary" : "outline"}
+                    variant={retryStrategy === rs ? "default" : "outline"}
                     onClick={() => patchPipeline({ retryStrategy: rs })}
                     className="text-[9px] font-mono h-5 px-1.5"
                   >
@@ -470,36 +529,148 @@ export default function PipelinePage() {
               </div>
             </div>
 
-            <div className="space-y-1">
-              <div className="flex justify-between">
-                <Label className="text-[11px]">DB Error Rate</Label>
-                <span className="font-mono">{cb?.simulatedFailureRate ?? 20}%</span>
+            <div className="grid gap-4 sm:grid-cols-2 pt-1">
+              <div className="space-y-1.5">
+                <div className="flex justify-between">
+                  <Label className="text-[11px]">DB Error Rate</Label>
+                  <span className="font-mono">{cb?.simulatedFailureRate ?? 20}%</span>
+                </div>
+                <Slider
+                  min={0}
+                  max={100}
+                  step={10}
+                  value={[cb?.simulatedFailureRate ?? 20]}
+                  onValueChange={(v) =>
+                    patchPipeline({ failureRate: firstVal(v) })
+                  }
+                />
               </div>
-              <Slider
-                min={0}
-                max={100}
-                step={10}
-                value={[cb?.simulatedFailureRate ?? 20]}
-                onValueChange={(v) =>
-                  patchPipeline({ failureRate: firstVal(v) })
-                }
-              />
+
+              <div className="space-y-1.5">
+                <div className="flex justify-between">
+                  <Label className="text-[11px]">Bulkhead Max</Label>
+                  <span className="font-mono">{bulkhead.max}</span>
+                </div>
+                <Slider
+                  min={1}
+                  max={12}
+                  step={1}
+                  value={[bulkhead.max]}
+                  onValueChange={(v) =>
+                    patchPipeline({ bulkheadMax: firstVal(v) })
+                  }
+                />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* 2. Cache Algos + Patterns + Invalidation + Stampede */}
+        <Card className="md:col-span-2 xl:col-span-12">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm flex items-center justify-between">
+              <span>2. Cache (All Variations)</span>
+              <div className="flex items-center gap-2">
+                <Switch
+                  checked={cache.enabled}
+                  onCheckedChange={(v) => patchPipeline({ cacheEnabled: v })}
+                />
+                <StageInfoButton info={STAGE_INFO.cache} />
+              </div>
+            </CardTitle>
+            <CardDescription className="text-xs font-mono">
+              {cache.hits}H / {cache.misses}M · {cache.stale ? "STALE" : cache.value ?? "COLD"}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 text-[10px]">
+            <div className="space-y-1.5">
+              <div className="text-muted-foreground font-mono">Eviction Algo</div>
+              <div className="flex flex-wrap gap-1">
+                {CACHE_ALGORITHMS.map((c) => (
+                  <Button
+                    key={c.id}
+                    size="xs"
+                    variant={cacheAlgo === c.id ? "default" : "outline"}
+                    onClick={() => patchPipeline({ cacheAlgo: c.id })}
+                    className="text-[10px] font-mono h-5 px-1.5"
+                  >
+                    {c.shortName}
+                  </Button>
+                ))}
+              </div>
             </div>
 
-            <div className="space-y-1">
-              <div className="flex justify-between">
-                <Label className="text-[11px]">Bulkhead Max</Label>
-                <span className="font-mono">{bulkhead.max}</span>
+            <div className="space-y-1.5">
+              <div className="text-muted-foreground font-mono">Pattern</div>
+              <div className="flex flex-wrap gap-1">
+                {CACHE_PATTERNS.map((pt) => (
+                  <Button
+                    key={pt}
+                    size="xs"
+                    variant={cachePattern === pt ? "default" : "outline"}
+                    onClick={() => patchPipeline({ cachePattern: pt })}
+                    className="text-[9px] font-mono h-5 px-1.5"
+                  >
+                    {pt}
+                  </Button>
+                ))}
               </div>
-              <Slider
-                min={1}
-                max={12}
-                step={1}
-                value={[bulkhead.max]}
-                onValueChange={(v) =>
-                  patchPipeline({ bulkheadMax: firstVal(v) })
-                }
-              />
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="text-muted-foreground font-mono">Invalidation</div>
+              <div className="flex flex-wrap gap-1">
+                {INVALIDATIONS.map((inv) => (
+                  <Button
+                    key={inv}
+                    size="xs"
+                    variant={cacheInvalidation === inv ? "default" : "outline"}
+                    onClick={() => patchPipeline({ cacheInvalidation: inv })}
+                    className="text-[9px] font-mono h-5 px-1.5"
+                  >
+                    {inv}
+                  </Button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="text-muted-foreground font-mono">Stampede Protection</div>
+              <div className="flex flex-wrap gap-1">
+                {STAMPEDE_MODES.map((sm) => (
+                  <Button
+                    key={sm}
+                    size="xs"
+                    variant={stampedeMode === sm ? "default" : "outline"}
+                    onClick={() => patchPipeline({ stampedeMode: sm })}
+                    className="text-[9px] font-mono h-5 px-1.5"
+                  >
+                    {sm === "singleflight-xfetch" ? "xfetch" : sm}
+                  </Button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="text-muted-foreground font-mono">
+                Request Key (Read / Write)
+              </div>
+              <div className="flex flex-wrap gap-1">
+                {CACHE_KEYS.map((k) => (
+                  <Button
+                    key={k}
+                    size="xs"
+                    variant={cacheKey === k ? "default" : "outline"}
+                    onClick={() => {
+                      setCacheKey(k);
+                      patchPipeline({ cacheKey: k });
+                    }}
+                    className="text-[9px] font-mono h-5 px-1.5"
+                  >
+                    {k}
+                  </Button>
+                ))}
+              </div>
             </div>
           </CardContent>
         </Card>

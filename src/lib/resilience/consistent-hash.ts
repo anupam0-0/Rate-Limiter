@@ -53,13 +53,18 @@ const SAMPLE_KEYS = [
 export class ConsistentHashRing {
   private nodes: RingNode[] = DEFAULT_NODES.map((n) => ({ ...n }));
   private vnodesPerNode = 4;
+  private seed = 0;
 
   private buildRing(): VirtualPoint[] {
     const points: VirtualPoint[] = [];
     for (const node of this.nodes) {
       if (!node.active) continue;
       for (let v = 0; v < this.vnodesPerNode; v++) {
-        const hash = fnv1a(`${node.id}#vn${v}`);
+        const vnodeKey =
+          this.seed === 0
+            ? `${node.id}#vn${v}`
+            : `${node.id}#vn${v}#${this.seed}`;
+        const hash = fnv1a(vnodeKey);
         const angle = (hash / 0xffffffff) * 360;
         points.push({
           hash,
@@ -102,6 +107,7 @@ export class ConsistentHashRing {
     return {
       nodes: this.nodes.map((n) => ({ ...n })),
       vnodesPerNode: this.vnodesPerNode,
+      seed: this.seed,
       ring,
       placements,
     };
@@ -116,8 +122,17 @@ export class ConsistentHashRing {
     this.vnodesPerNode = Math.max(1, Math.min(12, Math.round(count)));
   }
 
+  shuffle() {
+    let next = Math.floor(Math.random() * 1_000_000) + 1;
+    if (next === this.seed) {
+      next = (next % 1_000_000) + 1;
+    }
+    this.seed = next;
+  }
+
   reset() {
     this.nodes = DEFAULT_NODES.map((n) => ({ ...n }));
     this.vnodesPerNode = 4;
+    this.seed = 0;
   }
 }

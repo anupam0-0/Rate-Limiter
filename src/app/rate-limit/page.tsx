@@ -126,20 +126,15 @@ export default function RateLimitOverviewPage() {
       {/* Hero */}
       <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
         <div className="space-y-1.5">
-          <Badge variant="outline" className="font-mono text-xs">
-            Interactive Lab · 5 Algorithms
-          </Badge>
           <h1 className="text-3xl font-bold tracking-tight">
             Rate Limiting Algorithms
           </h1>
           <p className="text-sm text-muted-foreground max-w-2xl">
-            Compare all five classic rate-limiting strategies side-by-side against
-            live Next.js API endpoints, or use the sidebar to inspect each
-            algorithm&apos;s internal state and Motion visualizer.
+            Compare all five classic rate-limiting strategies side-by-side.
           </p>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap shrink-0 md:justify-end">
           <Button onClick={() => fireAll(1)} className="gap-1.5">
             <Send className="size-3.5" />
             Send 1× to All

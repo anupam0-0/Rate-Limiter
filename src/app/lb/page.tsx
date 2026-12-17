@@ -107,16 +107,11 @@ export default function LoadBalancerOverviewPage() {
     >
       <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
         <div className="space-y-1.5">
-          <Badge variant="outline" className="font-mono text-xs">
-            Interactive Lab · 5 Algorithms
-          </Badge>
           <h1 className="text-3xl font-bold tracking-tight">
             Load Balancing Algorithms
           </h1>
           <p className="text-sm text-muted-foreground max-w-2xl">
-            Send traffic across all 5 load-balancing strategies simultaneously to
-            compare how requests distribute across a 4-server pool, or open any
-            individual lab from the sidebar.
+            Compare how five load-balancing strategies distribute requests across a 4-server pool.
           </p>
         </div>
 

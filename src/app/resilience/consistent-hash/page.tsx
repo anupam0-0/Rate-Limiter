@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { motion } from "motion/react";
-import { Power, RotateCcw, Search } from "lucide-react";
+import { Power, RotateCcw, Search, Shuffle } from "lucide-react";
 
 import type {
   KeyPlacement,
@@ -100,14 +100,24 @@ export default function ConsistentHashPage() {
           </p>
         </div>
 
-        <Button
-          variant="outline"
-          onClick={() => patchRing({ reset: true })}
-          className="gap-1.5"
-        >
-          <RotateCcw className="size-3.5" />
-          Reset Ring
-        </Button>
+        <div className="flex items-center gap-2 shrink-0">
+          <Button
+            variant="outline"
+            onClick={() => patchRing({ shuffle: true })}
+            className="gap-1.5"
+          >
+            <Shuffle className="size-3.5" />
+            Shuffle Ring
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => patchRing({ reset: true })}
+            className="gap-1.5"
+          >
+            <RotateCcw className="size-3.5" />
+            Reset Ring
+          </Button>
+        </div>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-12">
