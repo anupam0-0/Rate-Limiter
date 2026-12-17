@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-
-export type StampedeMode = "unprotected" | "singleflight" | "singleflight-xfetch";
+import type { StampedeMode } from "@/lib/cache/types";
 
 interface StampedeState {
   cacheValue: string | null;

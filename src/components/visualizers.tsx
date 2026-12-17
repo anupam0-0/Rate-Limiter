@@ -290,22 +290,13 @@ function FixedWindowVisualizer({
   );
 }
 
-function SlidingWindowLogVisualizer({
-  decision,
-}: {
-  decision: RateLimitDecision | null;
-  lastPulse: { id: number; allowed: boolean } | null;
-}) {
-  const logs = (decision?.state?.logs as number[] | undefined) ?? [];
-  const limit = Number(decision?.state?.limit ?? 8);
-  const windowMs = Number(decision?.state?.windowMs ?? 10000);
-  const now = decision?.timestamp ?? 0;
-
+function computePositionedLogs(logs: number[], now: number, windowMs: number) {
   const offsets = [0, -14, 14, -28, 28, -40, 40];
   let clusterSlot = 0;
   let prevTs = -Infinity;
   let sameTsCount = 0;
-  const positioned = logs.map((ts) => {
+
+  return logs.map((ts) => {
     const age = Math.max(0, now - ts);
     const pct = Math.min(97, Math.max(3, (1 - age / windowMs) * 100));
     sameTsCount = ts === prevTs ? sameTsCount + 1 : 0;
@@ -318,6 +309,20 @@ function SlidingWindowLogVisualizer({
     const yOffset = offsets[clusterSlot % offsets.length];
     return { ts, key: `${ts}-${sameTsCount}`, age, pct, yOffset };
   });
+}
+
+function SlidingWindowLogVisualizer({
+  decision,
+}: {
+  decision: RateLimitDecision | null;
+  lastPulse: { id: number; allowed: boolean } | null;
+}) {
+  const logs = (decision?.state?.logs as number[] | undefined) ?? [];
+  const limit = Number(decision?.state?.limit ?? 8);
+  const windowMs = Number(decision?.state?.windowMs ?? 10000);
+  const now = decision?.timestamp ?? 0;
+
+  const positioned = computePositionedLogs(logs, now, windowMs);
 
   return (
     <div className="flex flex-col gap-4 py-4 max-w-lg mx-auto w-full">

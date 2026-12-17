@@ -86,8 +86,15 @@ export class LoadBalancerEngine {
   }
 
   private publicServers(): BackendServer[] {
-    return this.servers.map(({ currentWeight: _cw, completionTimes: _ct, ...rest }) => ({
-      ...rest,
+    return this.servers.map((s) => ({
+      id: s.id,
+      name: s.name,
+      region: s.region,
+      weight: s.weight,
+      healthy: s.healthy,
+      activeConnections: s.activeConnections,
+      totalRequests: s.totalRequests,
+      lastAssignedAt: s.lastAssignedAt,
     }));
   }
 

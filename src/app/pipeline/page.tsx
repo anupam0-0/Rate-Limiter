@@ -6,14 +6,15 @@ import { Flame, Pencil, RotateCcw, Send, Zap } from "lucide-react";
 
 import { ALGORITHMS, type AlgorithmId, type RateLimitDecision } from "@/lib/rate-limiters/types";
 import { LOAD_BALANCERS, type BackendServer, type LoadBalancerId } from "@/lib/load-balancers/types";
-import { CACHE_ALGORITHMS, type CacheAlgorithmId } from "@/lib/cache/types";
+import {
+  CACHE_ALGORITHMS,
+  type CacheAlgorithmId,
+  type CacheInvalidationMode,
+  type CachePatternMode,
+  type StampedeMode,
+} from "@/lib/cache/types";
 import type { CircuitBreakerSnapshot } from "@/lib/resilience/circuit-breaker";
 import type { JitterStrategy } from "@/lib/resilience/retry-jitter";
-import type {
-  CacheInvalidationMode,
-  CachePatternMode,
-  StampedeMode,
-} from "@/app/api/pipeline/route";
 import {
   PipelineDiagram,
   type LastPipelineTrace,

@@ -4,7 +4,7 @@ import * as React from "react";
 import { motion } from "motion/react";
 import { Database, Flame, RotateCcw, ShieldCheck, Zap } from "lucide-react";
 
-import type { StampedeMode } from "@/app/api/cache/stampede/route";
+import type { StampedeMode } from "@/lib/cache/types";
 import {
   Card,
   CardContent,

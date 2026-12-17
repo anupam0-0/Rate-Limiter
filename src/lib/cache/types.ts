@@ -1,5 +1,20 @@
 export type CacheAlgorithmId = "lru" | "lfu" | "fifo" | "clock" | "arc";
 
+export type StampedeMode = "unprotected" | "singleflight" | "singleflight-xfetch";
+
+export type CachePatternMode =
+  | "cache-aside"
+  | "read-through"
+  | "write-through"
+  | "write-behind"
+  | "write-around";
+
+export type CacheInvalidationMode =
+  | "ttl"
+  | "purge"
+  | "write-through"
+  | "surrogate-tag";
+
 export interface CacheSlot {
   key: string;
   value: string;

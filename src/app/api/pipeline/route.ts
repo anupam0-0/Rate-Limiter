@@ -4,24 +4,14 @@ import type { AlgorithmId } from "@/lib/rate-limiters/types";
 import { LoadBalancerEngine } from "@/lib/load-balancers/engines";
 import type { LoadBalancerId } from "@/lib/load-balancers/types";
 import { createCache, type CacheEngine } from "@/lib/cache/engines";
-import type { CacheAlgorithmId } from "@/lib/cache/types";
+import type {
+  CacheAlgorithmId,
+  CacheInvalidationMode,
+  CachePatternMode,
+  StampedeMode,
+} from "@/lib/cache/types";
 import { CircuitBreakerEngine } from "@/lib/resilience/circuit-breaker";
 import type { JitterStrategy } from "@/lib/resilience/retry-jitter";
-
-export type CachePatternMode =
-  | "cache-aside"
-  | "read-through"
-  | "write-through"
-  | "write-behind"
-  | "write-around";
-
-export type CacheInvalidationMode =
-  | "ttl"
-  | "purge"
-  | "write-through"
-  | "surrogate-tag";
-
-export type StampedeMode = "unprotected" | "singleflight" | "singleflight-xfetch";
 
 interface PipelineState {
   rateAlgo: AlgorithmId;
