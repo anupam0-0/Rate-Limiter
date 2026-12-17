@@ -105,6 +105,14 @@ export function LBVisualizer({
                           w:{srv.weight}
                         </Badge>
                       )}
+                      {algorithm === "least-connections" && (
+                        <Badge
+                          variant={srv.id === "srv-2" ? "destructive" : "outline"}
+                          className="h-4 px-1 text-[10px] font-mono"
+                        >
+                          {srv.id === "srv-2" ? "~2.5s slow" : "~0.9s fast"}
+                        </Badge>
+                      )}
                     </div>
                     <div className="text-[11px] font-mono text-muted-foreground mt-1">
                       {srv.region}
@@ -127,7 +135,7 @@ export function LBVisualizer({
               {/* Active Connections */}
               <div className="space-y-1 mb-2.5">
                 <div className="flex justify-between text-[11px] font-mono text-muted-foreground">
-                  <span>Active Connections</span>
+                  <span>In-Flight (Active)</span>
                   <span className="text-foreground font-semibold">
                     {srv.activeConnections}
                   </span>
@@ -144,7 +152,7 @@ export function LBVisualizer({
               {/* Total Traffic Share */}
               <div className="flex items-center justify-between text-[11px] font-mono text-muted-foreground pt-1 border-t">
                 <span>
-                  Served:{" "}
+                  Total Served:{" "}
                   <strong className="text-foreground">{srv.totalRequests}</strong>
                 </span>
                 <span>{sharePct}% share</span>

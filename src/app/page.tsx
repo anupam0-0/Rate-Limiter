@@ -213,6 +213,7 @@ export default function OverviewPage() {
                     <Button
                       variant="ghost"
                       size="sm"
+                      nativeButton={false}
                       render={<Link href={algo.href} />}
                       className="gap-1 h-7 px-2 text-xs"
                     >

@@ -202,6 +202,7 @@ export default function LoadBalancerOverviewPage() {
                     <Button
                       variant="ghost"
                       size="sm"
+                      nativeButton={false}
                       render={<Link href={lb.href} />}
                       className="gap-1 h-7 px-2 text-xs"
                     >

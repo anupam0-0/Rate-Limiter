@@ -125,15 +125,18 @@ export class LoadBalancerEngine {
       }
 
       case "least-connections": {
-        let best = healthy[0];
+        let minConns = Infinity;
         for (const s of healthy) {
-          if (s.activeConnections < best.activeConnections) {
-            best = s;
+          if (s.activeConnections < minConns) {
+            minConns = s.activeConnections;
           }
         }
+        const tied = healthy.filter((s) => s.activeConnections === minConns);
+        const pick = tied[this.rrIndex % tied.length];
+        this.rrIndex = (this.rrIndex + 1) % healthy.length;
         return {
-          server: best,
-          reason: `Fewest active connections (${best.activeConnections})`,
+          server: pick,
+          reason: `Fewest active connections (${pick.activeConnections}${tied.length > 1 ? `, tied ×${tied.length}` : ""})`,
         };
       }
 
@@ -188,7 +191,11 @@ export class LoadBalancerEngine {
     }
 
     const { server, reason } = this.pickServer(healthy, clientIp);
-    const durationMs = 700 + Math.floor(Math.random() * 700);
+    const baseMs =
+      this.algorithm === "least-connections" && server.id === "srv-2"
+        ? 2200
+        : 650;
+    const durationMs = baseMs + Math.floor(Math.random() * 650);
     server.completionTimes.push(now + durationMs);
     server.activeConnections = server.completionTimes.length;
     server.totalRequests += 1;

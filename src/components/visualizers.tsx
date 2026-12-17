@@ -315,12 +315,12 @@ function SlidingWindowLogVisualizer({
       <div className="relative h-20 rounded-xl border bg-muted/20 overflow-hidden px-3 flex items-center">
         <div className="absolute inset-x-0 top-1/2 h-px bg-border" />
         <AnimatePresence>
-          {logs.map((ts) => {
+          {logs.map((ts, idx) => {
             const age = Math.max(0, now - ts);
             const pct = Math.min(98, Math.max(2, (1 - age / windowMs) * 100));
             return (
               <motion.div
-                key={ts + "-" + Math.floor(pct * 10)}
+                key={`${ts}-${idx}`}
                 initial={{ scale: 0, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1, left: `${pct}%` }}
                 exit={{ scale: 0, opacity: 0 }}
