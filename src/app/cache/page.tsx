@@ -108,7 +108,7 @@ export default function CacheOverviewPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap shrink-0 md:justify-end">
           <Button onClick={() => runOnAll(WORKLOAD_SCAN)} className="gap-1.5">
             <Play className="size-3.5" />
             Run 12-Key Trace

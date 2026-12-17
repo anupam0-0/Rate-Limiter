@@ -118,7 +118,7 @@ export default function CacheStampedePage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap shrink-0 md:justify-end">
           <Button onClick={() => fireWave()} className="gap-1.5">
             <Zap className="size-3.5" />
             Fire {callers}× Concurrent

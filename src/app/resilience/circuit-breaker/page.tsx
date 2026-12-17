@@ -104,7 +104,7 @@ export default function CircuitBreakerPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap shrink-0 md:justify-end">
           <Button onClick={() => sendCall({ count: 1 })} className="gap-1.5">
             <Send className="size-3.5" />
             Send Request

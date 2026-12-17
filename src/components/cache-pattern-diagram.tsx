@@ -1,7 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { motion } from "motion/react";
+
+import { AnimatedBeam } from "@/components/ui/animated-beam";
 
 export type CachePatternId =
   | "cache-aside"
@@ -55,8 +56,57 @@ export function CachePatternDiagram({
   const showAppSetCache = isReadMiss && pattern === "cache-aside";
   const showDbToCacheLoad = isReadMiss && pattern !== "cache-aside";
 
+  const [stepState, setStepState] = React.useState({ key: 0, value: 0 });
+  const step =
+    pulseKey === 0 || action === "idle"
+      ? 0
+      : stepState.key === pulseKey
+      ? stepState.value
+      : 1;
+
+  React.useEffect(() => {
+    if (pulseKey === 0 || action === "idle") return;
+    const timers: ReturnType<typeof setTimeout>[] = [];
+
+    if (isReadMiss && pattern === "cache-aside") {
+      timers.push(setTimeout(() => setStepState({ key: pulseKey, value: 2 }), 1400));
+      timers.push(setTimeout(() => setStepState({ key: pulseKey, value: 3 }), 3000));
+      timers.push(setTimeout(() => setStepState({ key: pulseKey, value: 4 }), 4600));
+    } else if (isReadMiss && pattern === "read-through") {
+      timers.push(setTimeout(() => setStepState({ key: pulseKey, value: 2 }), 1400));
+      timers.push(setTimeout(() => setStepState({ key: pulseKey, value: 3 }), 2800));
+    } else if (isReadMiss) {
+      timers.push(setTimeout(() => setStepState({ key: pulseKey, value: 3 }), 1400));
+    } else if (isWrite && pattern === "cache-aside") {
+      timers.push(setTimeout(() => setStepState({ key: pulseKey, value: 2 }), 1600));
+    } else if (isWrite && pattern === "write-through") {
+      timers.push(setTimeout(() => setStepState({ key: pulseKey, value: 2 }), 1400));
+    }
+
+    return () => {
+      timers.forEach(clearTimeout);
+    };
+  }, [pulseKey, action, pattern, isReadMiss, isWrite]);
+
+  const appToCacheActive = showAppToCache && step >= 1;
+  const appToDbActive =
+    showAppToDbDirect && (isReadMiss ? step >= 2 : step >= 1);
+  const invalidateActive = showInvalidate && step >= 2;
+  const appSetCacheActive = showAppSetCache && step >= 4;
+  const cacheToDbActive =
+    showCacheToDb && (isFlush ? step >= 1 : step >= 2);
+  const dbToCacheActive = showDbToCacheLoad && step >= 3;
+
+  const containerRef = React.useRef<HTMLDivElement>(null);
+  const appRef = React.useRef<SVGRectElement>(null);
+  const cacheRef = React.useRef<SVGRectElement>(null);
+  const dbRef = React.useRef<SVGRectElement>(null);
+
   return (
-    <div className="w-full rounded-xl border bg-muted/15 p-3">
+    <div
+      ref={containerRef}
+      className="relative w-full rounded-xl border bg-muted/15 p-3"
+    >
       <svg
         viewBox="0 0 640 240"
         className="w-full h-auto overflow-visible"
@@ -69,8 +119,8 @@ export function CachePatternDiagram({
             viewBox="0 0 10 10"
             refX="8"
             refY="5"
-            markerWidth="6"
-            markerHeight="6"
+            markerWidth="4.5"
+            markerHeight="4.5"
             orient="auto-start-reverse"
           >
             <path d="M 0 1 L 10 5 L 0 9 z" fill="#10b981" />
@@ -80,8 +130,8 @@ export function CachePatternDiagram({
             viewBox="0 0 10 10"
             refX="8"
             refY="5"
-            markerWidth="6"
-            markerHeight="6"
+            markerWidth="4.5"
+            markerHeight="4.5"
             orient="auto-start-reverse"
           >
             <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8" />
@@ -91,8 +141,8 @@ export function CachePatternDiagram({
             viewBox="0 0 10 10"
             refX="8"
             refY="5"
-            markerWidth="6"
-            markerHeight="6"
+            markerWidth="4.5"
+            markerHeight="4.5"
             orient="auto-start-reverse"
           >
             <path d="M 0 1 L 10 5 L 0 9 z" fill="#f59e0b" />
@@ -102,8 +152,8 @@ export function CachePatternDiagram({
             viewBox="0 0 10 10"
             refX="8"
             refY="5"
-            markerWidth="6"
-            markerHeight="6"
+            markerWidth="4.5"
+            markerHeight="4.5"
             orient="auto-start-reverse"
           >
             <path d="M 0 1 L 10 5 L 0 9 z" fill="currentColor" opacity="0.35" />
@@ -113,6 +163,7 @@ export function CachePatternDiagram({
         {/* Node 1: Application */}
         <g transform="translate(24, 65)">
           <rect
+            ref={appRef}
             width="130"
             height="86"
             rx="12"
@@ -141,6 +192,7 @@ export function CachePatternDiagram({
         {/* Node 2: Cache */}
         <g transform="translate(255, 65)">
           <rect
+            ref={cacheRef}
             width="130"
             height="86"
             rx="12"
@@ -179,6 +231,7 @@ export function CachePatternDiagram({
         {/* Node 3: Database */}
         <g transform="translate(486, 65)">
           <rect
+            ref={dbRef}
             width="130"
             height="86"
             rx="12"
@@ -220,18 +273,22 @@ export function CachePatternDiagram({
           x2="251"
           y2="108"
           stroke={
-            showAppToCache
+            appToCacheActive
               ? isWrite
                 ? "#f59e0b"
+                : isReadMiss
+                ? "#71717a"
                 : "#10b981"
               : "currentColor"
           }
-          strokeOpacity={showAppToCache ? 1 : 0.25}
-          strokeWidth={showAppToCache ? 2.5 : 1.5}
+          strokeOpacity={appToCacheActive ? 1 : 0.25}
+          strokeWidth={appToCacheActive ? 1.5 : 1}
           markerEnd={
-            showAppToCache
+            appToCacheActive
               ? isWrite
                 ? "url(#arrow-amber)"
+                : isReadMiss
+                ? "url(#arrow-muted)"
                 : "url(#arrow-emerald)"
               : "url(#arrow-muted)"
           }
@@ -246,7 +303,7 @@ export function CachePatternDiagram({
             ? "HIT"
             : isReadMiss
             ? "MISS"
-            : showInvalidate
+            : invalidateActive
             ? "DEL"
             : isWrite && (pattern === "write-through" || pattern === "write-behind")
             ? "WRITE"
@@ -254,21 +311,21 @@ export function CachePatternDiagram({
         </text>
 
         {/* Invalidate dashed line for Cache-Aside Write */}
-        {showInvalidate && (
+        {invalidateActive && (
           <line
             x1="154"
             y1="92"
             x2="251"
             y2="92"
             stroke="#ef4444"
-            strokeWidth="2"
+            strokeWidth="1.25"
             strokeDasharray="4 3"
             markerEnd="url(#arrow-amber)"
           />
         )}
 
         {/* Step 3: App -> Cache SET (populate after DB read on miss) */}
-        {showAppSetCache && (
+        {appSetCacheActive && (
           <>
             <line
               x1="154"
@@ -276,7 +333,7 @@ export function CachePatternDiagram({
               x2="251"
               y2="128"
               stroke="#10b981"
-              strokeWidth="2.5"
+              strokeWidth="1.5"
               markerEnd="url(#arrow-emerald)"
             />
             <text
@@ -297,17 +354,17 @@ export function CachePatternDiagram({
           x2="482"
           y2="108"
           stroke={
-            showCacheToDb
+            cacheToDbActive
               ? isFlush || isWrite
                 ? "#f59e0b"
                 : "#38bdf8"
               : "currentColor"
           }
-          strokeOpacity={showCacheToDb ? 1 : 0.25}
-          strokeWidth={showCacheToDb ? 2.5 : 1.5}
+          strokeOpacity={cacheToDbActive ? 1 : 0.25}
+          strokeWidth={cacheToDbActive ? 1.5 : 1}
           strokeDasharray={isFlush || pattern === "write-behind" ? "5 4" : undefined}
           markerEnd={
-            showCacheToDb
+            cacheToDbActive
               ? isFlush || isWrite
                 ? "url(#arrow-amber)"
                 : "url(#arrow-sky)"
@@ -332,7 +389,7 @@ export function CachePatternDiagram({
         </text>
 
         {/* Edge: Database -> Cache (load on miss for Read-Through & lazy read) */}
-        {showDbToCacheLoad && (
+        {dbToCacheActive && (
           <>
             <line
               x1="482"
@@ -340,7 +397,7 @@ export function CachePatternDiagram({
               x2="389"
               y2="128"
               stroke="#10b981"
-              strokeWidth="2.5"
+              strokeWidth="1.5"
               markerEnd="url(#arrow-emerald)"
             />
             <text
@@ -358,73 +415,149 @@ export function CachePatternDiagram({
         <path
           d="M 89 151 Q 320 228 551 151"
           fill="none"
-          stroke={showAppToDbDirect ? "#38bdf8" : "currentColor"}
-          strokeOpacity={showAppToDbDirect ? 0.95 : 0.18}
-          strokeWidth={showAppToDbDirect ? 2.5 : 1.5}
+          stroke={appToDbActive ? "#38bdf8" : "currentColor"}
+          strokeOpacity={appToDbActive ? 0.95 : 0.18}
+          strokeWidth={appToDbActive ? 1.5 : 1}
           strokeDasharray="5 4"
-          markerEnd={showAppToDbDirect ? "url(#arrow-sky)" : "url(#arrow-muted)"}
+          markerEnd={appToDbActive ? "url(#arrow-sky)" : "url(#arrow-muted)"}
         />
         <text
           x="320"
           y="214"
           textAnchor="middle"
           className={`text-[10px] font-mono ${
-            showAppToDbDirect ? "fill-sky-400 font-semibold" : "fill-muted-foreground"
+            appToDbActive ? "fill-sky-400 font-semibold" : "fill-muted-foreground"
           }`}
         >
-          {isWrite && showAppToDbDirect
+          {isWrite && appToDbActive
             ? "Direct DB Write (bypass cache)"
-            : isReadMiss && showAppToDbDirect
+            : isReadMiss && appToDbActive
             ? "Direct DB Read → Populate Cache"
             : "Direct App ↔ DB Path"}
         </text>
 
-        {/* Animated Packet Pulse */}
-        {showAppToCache && (
-          <motion.circle
-            key={`ac-${pulseKey}`}
-            r="5"
-            cy="108"
-            fill={isWrite ? "#f59e0b" : "#10b981"}
-            initial={{ cx: 154, opacity: 1 }}
-            animate={{ cx: 251, opacity: [1, 1, 0] }}
-            transition={{ duration: 0.55, ease: "easeInOut" }}
-          />
-        )}
-        {showAppSetCache && (
-          <motion.circle
-            key={`set-${pulseKey}`}
-            r="5"
-            cy="128"
-            fill="#10b981"
-            initial={{ cx: 154, opacity: 0 }}
-            animate={{ cx: [154, 251], opacity: [0, 1, 1, 0] }}
-            transition={{ duration: 0.55, delay: 0.35, ease: "easeInOut" }}
-          />
-        )}
-        {showDbToCacheLoad && (
-          <motion.circle
-            key={`dbc-${pulseKey}`}
-            r="5"
-            cy="128"
-            fill="#10b981"
-            initial={{ cx: 482, opacity: 0 }}
-            animate={{ cx: [482, 385], opacity: [0, 1, 1, 0] }}
-            transition={{ duration: 0.55, delay: 0.25, ease: "easeInOut" }}
-          />
-        )}
-        {showCacheToDb && (
-          <motion.circle
-            key={`cd-${pulseKey}`}
-            r="5"
-            cy="108"
-            fill={isFlush || isWrite ? "#f59e0b" : "#38bdf8"}
-            initial={{ cx: 385, opacity: 1 }}
-            animate={{ cx: 482, opacity: [1, 1, 0] }}
-            transition={{ duration: 0.55, delay: 0.2, ease: "easeInOut" }}
-          />
-        )}
       </svg>
+
+      {/* Animated Request Beams (Sequential) */}
+      {showAppToCache && (
+        <AnimatedBeam
+          key={`ac-${pulseKey}`}
+          containerRef={containerRef}
+          fromRef={appRef}
+          toRef={cacheRef}
+          pathWidth={1.5}
+          pathOpacity={0}
+          duration={1.4}
+          delay={0}
+          repeat={0}
+          gradientStartColor={isWrite ? "#f59e0b" : isReadMiss ? "#71717a" : "#10b981"}
+          gradientStopColor={isWrite ? "#fbbf24" : isReadMiss ? "#a1a1aa" : "#34d399"}
+        />
+      )}
+      {showAppToDbDirect && (
+        <AnimatedBeam
+          key={`direct-${pulseKey}`}
+          containerRef={containerRef}
+          fromRef={appRef}
+          toRef={dbRef}
+          curvature={-70}
+          startYOffset={36}
+          endYOffset={36}
+          pathWidth={1.5}
+          pathOpacity={0}
+          duration={1.6}
+          delay={isReadMiss ? 1.4 : 0}
+          repeat={0}
+          gradientStartColor="#38bdf8"
+          gradientStopColor="#818cf8"
+        />
+      )}
+      {showAppToDbDirect && isReadMiss && (
+        <AnimatedBeam
+          key={`direct-return-${pulseKey}`}
+          containerRef={containerRef}
+          fromRef={appRef}
+          toRef={dbRef}
+          curvature={-70}
+          reverse
+          startYOffset={36}
+          endYOffset={36}
+          pathWidth={1.5}
+          pathOpacity={0}
+          duration={1.6}
+          delay={3.0}
+          repeat={0}
+          gradientStartColor="#10b981"
+          gradientStopColor="#34d399"
+        />
+      )}
+      {showInvalidate && (
+        <AnimatedBeam
+          key={`inv-${pulseKey}`}
+          containerRef={containerRef}
+          fromRef={appRef}
+          toRef={cacheRef}
+          startYOffset={-16}
+          endYOffset={-16}
+          pathWidth={1.5}
+          pathOpacity={0}
+          duration={1.4}
+          delay={1.6}
+          repeat={0}
+          gradientStartColor="#ef4444"
+          gradientStopColor="#f59e0b"
+        />
+      )}
+      {showAppSetCache && (
+        <AnimatedBeam
+          key={`set-${pulseKey}`}
+          containerRef={containerRef}
+          fromRef={appRef}
+          toRef={cacheRef}
+          startYOffset={18}
+          endYOffset={18}
+          pathWidth={1.5}
+          pathOpacity={0}
+          duration={1.4}
+          delay={4.6}
+          repeat={0}
+          gradientStartColor="#10b981"
+          gradientStopColor="#38bdf8"
+        />
+      )}
+      {showCacheToDb && (
+        <AnimatedBeam
+          key={`cd-${pulseKey}`}
+          containerRef={containerRef}
+          fromRef={cacheRef}
+          toRef={dbRef}
+          pathWidth={1.5}
+          pathOpacity={0}
+          duration={1.4}
+          delay={isFlush ? 0 : 1.4}
+          repeat={0}
+          gradientStartColor={isFlush || isWrite ? "#f59e0b" : "#38bdf8"}
+          gradientStopColor={isFlush || isWrite ? "#fbbf24" : "#818cf8"}
+        />
+      )}
+      {showDbToCacheLoad && (
+        <AnimatedBeam
+          key={`dbc-${pulseKey}`}
+          containerRef={containerRef}
+          fromRef={cacheRef}
+          toRef={dbRef}
+          reverse
+          startYOffset={18}
+          endYOffset={18}
+          pathWidth={1.5}
+          pathOpacity={0}
+          duration={1.4}
+          delay={pattern === "read-through" ? 2.8 : 1.4}
+          repeat={0}
+          gradientStartColor="#10b981"
+          gradientStopColor="#38bdf8"
+        />
+      )}
     </div>
   );
 }

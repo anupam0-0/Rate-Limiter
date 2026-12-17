@@ -368,7 +368,7 @@ export default function PipelinePage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap shrink-0 md:justify-end">
           <Button onClick={() => sendTraffic(1, "read")} className="gap-1.5">
             <Send className="size-3.5" />
             Read 1×

@@ -1,8 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { motion } from "motion/react";
 
+import { AnimatedBeam } from "@/components/ui/animated-beam";
 import type { BackendServer } from "@/lib/load-balancers/types";
 import type { CircuitState } from "@/lib/resilience/circuit-breaker";
 
@@ -54,10 +54,62 @@ export function PipelineDiagram({
       lastTrace.finalStatus === 502 ||
       lastTrace.finalStatus === 503);
 
+  const containerRef = React.useRef<HTMLDivElement>(null);
+  const clientRef = React.useRef<SVGRectElement>(null);
+  const rlRef = React.useRef<SVGRectElement>(null);
+  const cacheRef = React.useRef<SVGRectElement>(null);
+  const lbRef = React.useRef<SVGRectElement>(null);
+  const serverRefs = React.useRef<(SVGRectElement | null)[]>([]);
+  const dbRef = React.useRef<SVGRectElement>(null);
+
+  const targetServerIdx = lastTrace?.serverId
+    ? servers.findIndex((s) => s.id === lastTrace.serverId)
+    : -1;
+  const targetServerRef = React.useMemo(
+    () => ({
+      get current() {
+        return targetServerIdx >= 0
+          ? (serverRefs.current[targetServerIdx] ?? null)
+          : null;
+      },
+    }),
+    [targetServerIdx]
+  );
+
   const serverY = [32, 86, 140, 194];
+  const [stepState, setStepState] = React.useState({ key: 0, value: 0 });
+  const step =
+    pulseKey === 0 || !lastTrace
+      ? 0
+      : stepState.key === pulseKey
+      ? stepState.value
+      : 1;
+
+  React.useEffect(() => {
+    if (pulseKey === 0 || !lastTrace) return;
+    const timers: ReturnType<typeof setTimeout>[] = [
+      setTimeout(() => setStepState({ key: pulseKey, value: 2 }), 1400),
+      setTimeout(() => setStepState({ key: pulseKey, value: 3 }), 2800),
+      setTimeout(() => setStepState({ key: pulseKey, value: 4 }), 4200),
+      setTimeout(() => setStepState({ key: pulseKey, value: 5 }), 5600),
+    ];
+    return () => {
+      timers.forEach(clearTimeout);
+    };
+  }, [pulseKey, lastTrace]);
+
+  const edgeRlActive = lastTrace !== null && step >= 1;
+  const edgeCacheActive = !blockedAtRL && lastTrace !== null && step >= 2;
+  const edgeHitReturnActive = cacheHit && step >= 3;
+  const edgeLbActive = reachedLB && step >= 3;
+  const edgeServerActive = reachedLB && step >= 4;
+  const edgeDbActive = reachedDB && step >= 5;
 
   return (
-    <div className="w-full rounded-xl border bg-muted/15 p-3 overflow-x-auto">
+    <div
+      ref={containerRef}
+      className="relative w-full rounded-xl border bg-muted/15 p-3 overflow-x-auto"
+    >
       <svg
         viewBox="0 0 940 250"
         className="w-full min-w-[700px] h-auto overflow-visible"
@@ -70,8 +122,8 @@ export function PipelineDiagram({
             viewBox="0 0 10 10"
             refX="8"
             refY="5"
-            markerWidth="6"
-            markerHeight="6"
+            markerWidth="4.5"
+            markerHeight="4.5"
             orient="auto-start-reverse"
           >
             <path d="M 0 1 L 10 5 L 0 9 z" fill="#10b981" />
@@ -81,8 +133,8 @@ export function PipelineDiagram({
             viewBox="0 0 10 10"
             refX="8"
             refY="5"
-            markerWidth="6"
-            markerHeight="6"
+            markerWidth="4.5"
+            markerHeight="4.5"
             orient="auto-start-reverse"
           >
             <path d="M 0 1 L 10 5 L 0 9 z" fill="#ef4444" />
@@ -92,8 +144,8 @@ export function PipelineDiagram({
             viewBox="0 0 10 10"
             refX="8"
             refY="5"
-            markerWidth="6"
-            markerHeight="6"
+            markerWidth="4.5"
+            markerHeight="4.5"
             orient="auto-start-reverse"
           >
             <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8" />
@@ -103,8 +155,8 @@ export function PipelineDiagram({
             viewBox="0 0 10 10"
             refX="8"
             refY="5"
-            markerWidth="6"
-            markerHeight="6"
+            markerWidth="4.5"
+            markerHeight="4.5"
             orient="auto-start-reverse"
           >
             <path d="M 0 1 L 10 5 L 0 9 z" fill="currentColor" opacity="0.3" />
@@ -113,7 +165,7 @@ export function PipelineDiagram({
 
         {/* 1. Client */}
         <g transform="translate(12, 85)">
-          <rect width="84" height="72" rx="10" fill="var(--card)" stroke="var(--border)" strokeWidth="1.5" />
+          <rect ref={clientRef} width="84" height="72" rx="10" fill="var(--card)" stroke="var(--border)" strokeWidth="1.5" />
           <text x="42" y="32" textAnchor="middle" className="fill-foreground text-[12px] font-semibold">Client</text>
           <text x="42" y="50" textAnchor="middle" className="fill-muted-foreground text-[10px] font-mono">HTTP Req</text>
         </g>
@@ -124,15 +176,16 @@ export function PipelineDiagram({
           y1="121"
           x2="134"
           y2="121"
-          stroke={blockedAtRL ? "#ef4444" : lastTrace ? "#10b981" : "currentColor"}
-          strokeOpacity={lastTrace ? 1 : 0.25}
-          strokeWidth={lastTrace ? 2.5 : 1.5}
-          markerEnd={blockedAtRL ? "url(#p-arrow-err)" : lastTrace ? "url(#p-arrow-ok)" : "url(#p-arrow-muted)"}
+          stroke={blockedAtRL && edgeRlActive ? "#ef4444" : edgeRlActive ? "#10b981" : "currentColor"}
+          strokeOpacity={edgeRlActive ? 1 : 0.25}
+          strokeWidth={edgeRlActive ? 1.5 : 1}
+          markerEnd={blockedAtRL && edgeRlActive ? "url(#p-arrow-err)" : edgeRlActive ? "url(#p-arrow-ok)" : "url(#p-arrow-muted)"}
         />
 
         {/* 2. Rate Limiter */}
         <g transform="translate(138, 85)">
           <rect
+            ref={rlRef}
             width="112"
             height="72"
             rx="10"
@@ -155,15 +208,16 @@ export function PipelineDiagram({
           y1="121"
           x2="288"
           y2="121"
-          stroke={cacheHit ? "#10b981" : reachedLB ? "#38bdf8" : "currentColor"}
-          strokeOpacity={cacheHit || reachedLB ? 1 : 0.25}
-          strokeWidth={cacheHit || reachedLB ? 2.5 : 1.5}
-          markerEnd={cacheHit ? "url(#p-arrow-ok)" : reachedLB ? "url(#p-arrow-sky)" : "url(#p-arrow-muted)"}
+          stroke={cacheHit && edgeCacheActive ? "#10b981" : reachedLB && edgeCacheActive ? "#38bdf8" : "currentColor"}
+          strokeOpacity={edgeCacheActive ? 1 : 0.25}
+          strokeWidth={edgeCacheActive ? 1.5 : 1}
+          markerEnd={cacheHit && edgeCacheActive ? "url(#p-arrow-ok)" : reachedLB && edgeCacheActive ? "url(#p-arrow-sky)" : "url(#p-arrow-muted)"}
         />
 
         {/* 3. Cache */}
         <g transform="translate(292, 85)">
           <rect
+            ref={cacheRef}
             width="104"
             height="72"
             rx="10"
@@ -184,13 +238,13 @@ export function PipelineDiagram({
         <path
           d="M 344 85 Q 198 16 54 85"
           fill="none"
-          stroke={cacheHit ? "#10b981" : "currentColor"}
-          strokeOpacity={cacheHit ? 0.95 : 0.14}
-          strokeWidth={cacheHit ? 2.5 : 1}
+          stroke={edgeHitReturnActive ? "#10b981" : "currentColor"}
+          strokeOpacity={edgeHitReturnActive ? 0.95 : 0.14}
+          strokeWidth={edgeHitReturnActive ? 1.5 : 1}
           strokeDasharray="4 3"
-          markerEnd={cacheHit ? "url(#p-arrow-ok)" : "url(#p-arrow-muted)"}
+          markerEnd={edgeHitReturnActive ? "url(#p-arrow-ok)" : "url(#p-arrow-muted)"}
         />
-        <text x="198" y="26" textAnchor="middle" className={`text-[9px] font-mono ${cacheHit ? "fill-emerald-500 font-bold" : "fill-muted-foreground"}`}>
+        <text x="198" y="26" textAnchor="middle" className={`text-[9px] font-mono ${edgeHitReturnActive ? "fill-emerald-500 font-bold" : "fill-muted-foreground"}`}>
           Cache HIT (fast return)
         </text>
 
@@ -200,15 +254,16 @@ export function PipelineDiagram({
           y1="121"
           x2="434"
           y2="121"
-          stroke={reachedLB ? "#38bdf8" : "currentColor"}
-          strokeOpacity={reachedLB ? 1 : 0.25}
-          strokeWidth={reachedLB ? 2.5 : 1.5}
-          markerEnd={reachedLB ? "url(#p-arrow-sky)" : "url(#p-arrow-muted)"}
+          stroke={edgeLbActive ? "#38bdf8" : "currentColor"}
+          strokeOpacity={edgeLbActive ? 1 : 0.25}
+          strokeWidth={edgeLbActive ? 1.5 : 1}
+          markerEnd={edgeLbActive ? "url(#p-arrow-sky)" : "url(#p-arrow-muted)"}
         />
 
         {/* 4. LB + CB + Bulkhead */}
         <g transform="translate(438, 72)">
           <rect
+            ref={lbRef}
             width="132"
             height="98"
             rx="10"
@@ -250,18 +305,21 @@ export function PipelineDiagram({
                 stroke={
                   !srv.healthy
                     ? "#ef4444"
-                    : isTarget
+                    : isTarget && edgeServerActive
                     ? "#38bdf8"
                     : "currentColor"
                 }
-                strokeOpacity={!srv.healthy ? 0.35 : isTarget ? 1 : 0.2}
-                strokeWidth={isTarget ? 2.5 : 1.2}
+                strokeOpacity={!srv.healthy ? 0.35 : isTarget && edgeServerActive ? 1 : 0.2}
+                strokeWidth={isTarget && edgeServerActive ? 1.5 : 1}
                 strokeDasharray={!srv.healthy ? "3 3" : undefined}
               />
 
               {/* Server Box */}
               <g transform={`translate(630, ${y})`}>
                 <rect
+                  ref={(el) => {
+                    serverRefs.current[idx] = el;
+                  }}
                   width="112"
                   height="40"
                   rx="8"
@@ -291,14 +349,14 @@ export function PipelineDiagram({
                 x2="800"
                 y2="121"
                 stroke={
-                  isTarget && reachedDB
+                  isTarget && edgeDbActive
                     ? isError
                       ? "#ef4444"
                       : "#10b981"
                     : "currentColor"
                 }
-                strokeOpacity={isTarget && reachedDB ? 1 : 0.18}
-                strokeWidth={isTarget && reachedDB ? 2.5 : 1.2}
+                strokeOpacity={isTarget && edgeDbActive ? 1 : 0.18}
+                strokeWidth={isTarget && edgeDbActive ? 1.5 : 1}
               />
             </g>
           );
@@ -307,6 +365,7 @@ export function PipelineDiagram({
         {/* 6. Database */}
         <g transform="translate(804, 80)">
           <rect
+            ref={dbRef}
             width="120"
             height="82"
             rx="12"
@@ -325,26 +384,102 @@ export function PipelineDiagram({
           </text>
         </g>
 
-        {/* Animated Packet */}
-        {lastTrace && (
-          <motion.circle
-            key={`pkt-${pulseKey}`}
-            r="5"
-            fill={isError ? "#ef4444" : cacheHit ? "#10b981" : "#38bdf8"}
-            initial={{ cx: 54, cy: 121, opacity: 1 }}
-            animate={
-              blockedAtRL
-                ? { cx: [54, 194], cy: 121, opacity: [1, 1, 0] }
-                : cacheHit
-                ? { cx: [54, 344, 54], cy: [121, 121, 85], opacity: [1, 1, 0] }
-                : reachedDB
-                ? { cx: [54, 504, 686, 864], cy: 121, opacity: [1, 1, 1, 0] }
-                : { cx: [54, 504], cy: 121, opacity: [1, 1, 0] }
-            }
-            transition={{ duration: 0.75, ease: "easeInOut" }}
-          />
-        )}
       </svg>
+
+      {/* Animated Request Beams (Sequential) */}
+      {lastTrace && (
+        <>
+          <AnimatedBeam
+            key={`rl-${pulseKey}`}
+            containerRef={containerRef}
+            fromRef={clientRef}
+            toRef={rlRef}
+            pathWidth={1.5}
+            pathOpacity={0}
+            duration={1.4}
+            repeat={0}
+            gradientStartColor={blockedAtRL ? "#ef4444" : "#10b981"}
+            gradientStopColor={blockedAtRL ? "#f97316" : "#38bdf8"}
+          />
+          {!blockedAtRL && (
+            <AnimatedBeam
+              key={`cache-${pulseKey}`}
+              containerRef={containerRef}
+              fromRef={rlRef}
+              toRef={cacheRef}
+              pathWidth={1.5}
+              pathOpacity={0}
+              duration={1.4}
+              delay={1.4}
+              repeat={0}
+              gradientStartColor={cacheHit ? "#10b981" : "#38bdf8"}
+              gradientStopColor={cacheHit ? "#34d399" : "#818cf8"}
+            />
+          )}
+          {cacheHit && (
+            <AnimatedBeam
+              key={`hit-return-${pulseKey}`}
+              containerRef={containerRef}
+              fromRef={clientRef}
+              toRef={cacheRef}
+              curvature={55}
+              reverse
+              pathWidth={1.5}
+              pathOpacity={0}
+              duration={1.8}
+              delay={2.8}
+              repeat={0}
+              gradientStartColor="#10b981"
+              gradientStopColor="#34d399"
+            />
+          )}
+          {reachedLB && (
+            <AnimatedBeam
+              key={`lb-${pulseKey}`}
+              containerRef={containerRef}
+              fromRef={cacheRef}
+              toRef={lbRef}
+              pathWidth={1.5}
+              pathOpacity={0}
+              duration={1.4}
+              delay={2.8}
+              repeat={0}
+              gradientStartColor="#38bdf8"
+              gradientStopColor="#818cf8"
+            />
+          )}
+          {reachedLB && targetServerIdx >= 0 && (
+            <AnimatedBeam
+              key={`srv-${pulseKey}`}
+              containerRef={containerRef}
+              fromRef={lbRef}
+              toRef={targetServerRef}
+              pathWidth={1.5}
+              pathOpacity={0}
+              duration={1.4}
+              delay={4.2}
+              repeat={0}
+              gradientStartColor="#38bdf8"
+              gradientStopColor="#10b981"
+            />
+          )}
+          {reachedDB && targetServerIdx >= 0 && (
+            <AnimatedBeam
+              key={`db-${pulseKey}`}
+              containerRef={containerRef}
+              fromRef={targetServerRef}
+              toRef={dbRef}
+              pathWidth={1.5}
+              pathOpacity={0}
+              duration={1.4}
+              delay={5.6}
+              repeat={0}
+              gradientStartColor={isError ? "#ef4444" : "#10b981"}
+              gradientStopColor={isError ? "#f97316" : "#38bdf8"}
+            />
+          )}
+        </>
+      )}
     </div>
   );
 }
