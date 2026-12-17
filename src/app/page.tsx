@@ -55,9 +55,12 @@ export default function OverviewPage() {
   }, []);
 
   React.useEffect(() => {
-    refreshAll();
+    const initial = setTimeout(refreshAll, 0);
     const timer = setInterval(refreshAll, 500);
-    return () => clearInterval(timer);
+    return () => {
+      clearTimeout(initial);
+      clearInterval(timer);
+    };
   }, [refreshAll]);
 
   const fireAll = async (count = 1) => {

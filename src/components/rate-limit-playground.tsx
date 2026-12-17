@@ -12,6 +12,11 @@ import {
 } from "@/lib/rate-limiters/types";
 import { AlgorithmVisualizer } from "@/components/visualizers";
 import {
+  ThroughputChart,
+  type ThroughputSample,
+} from "@/components/throughput-chart";
+import { CodeExportButton } from "@/components/code-export";
+import {
   Card,
   CardContent,
   CardDescription,
@@ -61,6 +66,9 @@ export function RateLimitPlayground({ algorithm, pros, cons }: PlaygroundProps) 
     id: number;
     allowed: boolean;
   } | null>(null);
+  const [samples, setSamples] = React.useState<ThroughputSample[]>(() =>
+    Array.from({ length: 24 }, () => ({ ok: 0, blocked: 0 }))
+  );
 
   const logIdRef = React.useRef(1);
 
@@ -75,9 +83,12 @@ export function RateLimitPlayground({ algorithm, pros, cons }: PlaygroundProps) 
   }, [algorithm]);
 
   React.useEffect(() => {
-    fetchSnapshot();
+    const initial = setTimeout(fetchSnapshot, 0);
     const timer = setInterval(fetchSnapshot, 250);
-    return () => clearInterval(timer);
+    return () => {
+      clearTimeout(initial);
+      clearInterval(timer);
+    };
   }, [fetchSnapshot]);
 
   const sendRequests = React.useCallback(
@@ -109,6 +120,12 @@ export function RateLimitPlayground({ algorithm, pros, cons }: PlaygroundProps) 
       });
 
       const last = newDecisions[newDecisions.length - 1];
+      const okBatch = newDecisions.filter((d) => d.allowed).length;
+      const blockedBatch = newDecisions.length - okBatch;
+      setSamples((prev) => [
+        ...prev.slice(1),
+        { ok: okBatch, blocked: blockedBatch },
+      ]);
       setLastPulse({ id: entries[entries.length - 1].id, allowed: last.allowed });
       setLogs((prev) => [...entries.reverse(), ...prev].slice(0, 40));
     },
@@ -195,6 +212,19 @@ export function RateLimitPlayground({ algorithm, pros, cons }: PlaygroundProps) 
             <Zap className="size-3.5" />
             Burst (5x)
           </Button>
+          <Button
+            variant="outline"
+            onClick={() => sendRequests(15)}
+            className="gap-1.5"
+            title="Simulate high-RPS flood"
+          >
+            DDoS (15x)
+          </Button>
+          <CodeExportButton
+            kind="rate-limit"
+            algorithm={algorithm}
+            config={config}
+          />
           <Button variant="outline" onClick={resetLimiter} className="gap-1.5">
             <RotateCcw className="size-3.5" />
             Reset
@@ -220,11 +250,16 @@ export function RateLimitPlayground({ algorithm, pros, cons }: PlaygroundProps) 
               <code className="font-mono text-xs">/api/rate-limit/{algorithm}</code>
             </CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="space-y-4">
             <AlgorithmVisualizer
               algorithm={algorithm}
               decision={decision}
               lastPulse={lastPulse}
+            />
+            <ThroughputChart
+              samples={samples}
+              okLabel="200 OK"
+              blockedLabel="429"
             />
           </CardContent>
         </Card>

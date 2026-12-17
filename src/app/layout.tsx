@@ -37,21 +37,21 @@ export default function RootLayout({
       lang="en"
       className={`dark ${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full bg-background text-foreground font-sans">
+      <body className="h-svh overflow-hidden bg-background text-foreground font-sans">
         <TooltipProvider>
-          <SidebarProvider>
+          <SidebarProvider className="h-svh overflow-hidden">
             <AppSidebar />
-            <SidebarInset>
-              <header className="flex h-12 shrink-0 items-center gap-2 border-b px-4 bg-background/80 backdrop-blur-sm sticky top-0 z-20">
+            <SidebarInset className="min-w-0 overflow-hidden">
+              <header className="flex h-12 shrink-0 items-center gap-2 border-b px-4 bg-background/80 backdrop-blur-sm">
                 <SidebarTrigger className="-ml-1" />
                 <Separator orientation="vertical" className="mr-2 h-4" />
-                <span className="text-xs font-mono text-muted-foreground">
-                  /api/rate-limit/[algorithm]
+                <span className="text-xs font-mono text-muted-foreground truncate">
+                  /api/rate-limit/[algorithm] · /api/load-balancer/[algorithm]
                 </span>
               </header>
-              <main className="flex-1 p-4 md:p-6 lg:p-8 max-w-6xl w-full mx-auto">
+              <div className="flex-1 overflow-y-auto p-4 md:p-6 lg:p-8 w-full">
                 {children}
-              </main>
+              </div>
             </SidebarInset>
           </SidebarProvider>
         </TooltipProvider>
