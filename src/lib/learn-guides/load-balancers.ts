@@ -1,7 +1,7 @@
 import type { LearnGuide } from "./types";
 
 export const LOAD_BALANCER_GUIDES: Record<string, LearnGuide> = {
-  "/lb": {
+  "/load-balancing": {
     heading: "What is Load Balancing?",
     paragraphs: [
       "A load balancer sits in front of multiple backend servers and distributes incoming requests across healthy instances so no single server gets overwhelmed.",
@@ -23,7 +23,7 @@ export const LOAD_BALANCER_GUIDES: Record<string, LearnGuide> = {
       { label: "Request Counters", detail: "Compare how evenly or proportionally each algorithm distributes load." },
     ],
   },
-  "/lb/round-robin": {
+  "/load-balancing/round-robin": {
     heading: "What is Round Robin?",
     paragraphs: [
       "Round Robin is the simplest load-balancing algorithm: it maintains a rotating pointer and sends each new request to the next healthy server in sequence.",
@@ -41,7 +41,7 @@ export const LOAD_BALANCER_GUIDES: Record<string, LearnGuide> = {
       { label: "Unhealthy Skip", detail: "Mark a server down to see Round Robin skip over it." },
     ],
   },
-  "/lb/weighted-round-robin": {
+  "/load-balancing/weighted-round-robin": {
     heading: "What is Weighted Round Robin?",
     paragraphs: [
       "When servers have different sizes (e.g., one 8-core machine and three 2-core machines), plain Round Robin overloads the smaller servers.",
@@ -58,7 +58,7 @@ export const LOAD_BALANCER_GUIDES: Record<string, LearnGuide> = {
       { label: "Weight Sliders / Badges", detail: "Adjust weights and send a burst to verify traffic matches the ratio." },
     ],
   },
-  "/lb/least-connections": {
+  "/load-balancing/least-connections": {
     heading: "What is Least Connections?",
     paragraphs: [
       "Round Robin doesn't know if Server 1 is stuck on slow 5-second queries while Server 2 is idle. Least Connections checks how many active in-flight requests each server currently has and picks the least busy one.",
@@ -74,7 +74,7 @@ export const LOAD_BALANCER_GUIDES: Record<string, LearnGuide> = {
       { label: "Active Connections", detail: "Simulate slow requests and watch new traffic avoid congested servers." },
     ],
   },
-  "/lb/ip-hash": {
+  "/load-balancing/ip-hash": {
     heading: "What is IP Hash?",
     paragraphs: [
       "IP Hash computes hash(clientIP) % serverCount so the same client IP consistently lands on the same backend server—useful for sticky sessions or warm per-node caches.",
@@ -91,7 +91,7 @@ export const LOAD_BALANCER_GUIDES: Record<string, LearnGuide> = {
       { label: "Client IP Input", detail: "Send multiple requests with the same IP to confirm stickiness, then change IP." },
     ],
   },
-  "/lb/random": {
+  "/load-balancing/random": {
     heading: "What is Random / Power of Two Choices (P2C)?",
     paragraphs: [
       "Pure Random picks any healthy server uniformly—simple, stateless, and requires zero coordination across multiple load balancer nodes.",

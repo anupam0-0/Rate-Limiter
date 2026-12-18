@@ -20,12 +20,12 @@ const ROUTE_META: Record<string, RouteInfo> = {
   "/sliding-window-log": { section: "Rate Limiters", title: "Sliding Window Log", endpoint: "/api/rate-limit/sliding-window-log" },
   "/sliding-window-counter": { section: "Rate Limiters", title: "Sliding Window Counter", endpoint: "/api/rate-limit/sliding-window-counter" },
 
-  "/lb": { section: "Load Balancers", title: "Overview & Compare", endpoint: "/api/load-balancer/[algorithm]" },
-  "/lb/round-robin": { section: "Load Balancers", title: "Round Robin", endpoint: "/api/load-balancer/round-robin" },
-  "/lb/weighted-round-robin": { section: "Load Balancers", title: "Weighted Round Robin", endpoint: "/api/load-balancer/weighted-round-robin" },
-  "/lb/least-connections": { section: "Load Balancers", title: "Least Connections", endpoint: "/api/load-balancer/least-connections" },
-  "/lb/ip-hash": { section: "Load Balancers", title: "IP Hash", endpoint: "/api/load-balancer/ip-hash" },
-  "/lb/random": { section: "Load Balancers", title: "Random / P2C", endpoint: "/api/load-balancer/random" },
+  "/load-balancing": { section: "Load Balancers", title: "Overview & Compare", endpoint: "/api/load-balancer/[algorithm]" },
+  "/load-balancing/round-robin": { section: "Load Balancers", title: "Round Robin", endpoint: "/api/load-balancer/round-robin" },
+  "/load-balancing/weighted-round-robin": { section: "Load Balancers", title: "Weighted Round Robin", endpoint: "/api/load-balancer/weighted-round-robin" },
+  "/load-balancing/least-connections": { section: "Load Balancers", title: "Least Connections", endpoint: "/api/load-balancer/least-connections" },
+  "/load-balancing/ip-hash": { section: "Load Balancers", title: "IP Hash", endpoint: "/api/load-balancer/ip-hash" },
+  "/load-balancing/random": { section: "Load Balancers", title: "Random / P2C", endpoint: "/api/load-balancer/random" },
 
   "/cache": { section: "Caching", title: "Cache Algos (5-in-1)", endpoint: "/api/cache/[algorithm]" },
   "/cache/types": { section: "Caching", title: "Types of Caches" },
@@ -44,6 +44,7 @@ const ROUTE_META: Record<string, RouteInfo> = {
   "/resilience/bulkhead": { section: "Resilience", title: "Bulkhead Isolation", endpoint: "/api/resilience/bulkhead" },
 
   "/pipeline": { section: "Architecture", title: "End-to-End Pipeline", endpoint: "/api/pipeline" },
+  "/rendering": { section: "Frontend", title: "Rendering Methods" },
 };
 
 export function HeaderBreadcrumb() {

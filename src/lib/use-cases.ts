@@ -149,7 +149,7 @@ export const USE_CASES_BY_PATH: Record<string, SystemUseCase[]> = {
       diagram: { nodes: ["API Pods", "Redis Lua", "Weighted Sum"], edges: ["1 RTT", "allow/429"], accent: "violet" },
     },
   ],
-  "/lb": [
+  "/load-balancing": [
     {
       title: "Stateless Web & Microservice Tiers",
       where: "L7 Application Load Balancers (AWS ALB, NGINX, Envoy).",
@@ -172,7 +172,7 @@ export const USE_CASES_BY_PATH: Record<string, SystemUseCase[]> = {
       diagram: { nodes: ["App Reads", "ProxySQL", "DB Replicas"], edges: ["SELECT", "spread"], accent: "violet" },
     },
   ],
-  "/lb/round-robin": [
+  "/load-balancing/round-robin": [
     {
       title: "Homogeneous Stateless API Clusters",
       where: "Identical container replicas behind Kubernetes Service / AWS ELB.",
@@ -195,7 +195,7 @@ export const USE_CASES_BY_PATH: Record<string, SystemUseCase[]> = {
       diagram: { nodes: ["Order Svc", "gRPC RR", "Pay Workers"], edges: ["RPC", "next()"], accent: "violet" },
     },
   ],
-  "/lb/weighted-round-robin": [
+  "/load-balancing/weighted-round-robin": [
     {
       title: "Canary Releases & Traffic Shifting",
       where: "Production gateways during new version rollouts.",
@@ -218,7 +218,7 @@ export const USE_CASES_BY_PATH: Record<string, SystemUseCase[]> = {
       diagram: { nodes: ["Global Req", "Geo WRR", "East / West"], edges: ["75%", "25%"], accent: "amber" },
     },
   ],
-  "/lb/least-connections": [
+  "/load-balancing/least-connections": [
     {
       title: "WebSockets, SSE & Streaming APIs",
       where: "Real-time chat, AI token streaming, and live collaboration servers.",
@@ -241,7 +241,7 @@ export const USE_CASES_BY_PATH: Record<string, SystemUseCase[]> = {
       diagram: { nodes: ["SQL Read", "Pool Router", "Idle Replica"], edges: ["min conn", "exec"], accent: "violet" },
     },
   ],
-  "/lb/ip-hash": [
+  "/load-balancing/ip-hash": [
     {
       title: "Stateful Legacy Applications",
       where: "Monoliths storing user sessions in local server RAM.",
@@ -264,7 +264,7 @@ export const USE_CASES_BY_PATH: Record<string, SystemUseCase[]> = {
       diagram: { nodes: ["Peer UDP", "IP Hash", "SFU Node"], edges: ["reconnect", "pinned"], accent: "sky" },
     },
   ],
-  "/lb/random": [
+  "/load-balancing/random": [
     {
       title: "Distributed Multi-Proxy Meshes (Envoy, Linkerd)",
       where: "Hundreds of independent sidecar proxies without shared state.",

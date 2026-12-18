@@ -7,6 +7,7 @@ import {
   ArrowRight,
   Database,
   Gauge,
+  Layers,
   Workflow,
 } from "lucide-react";
 
@@ -29,7 +30,7 @@ const PILLARS: Array<{
   {
     id: "lb",
     title: "Load Balancers",
-    href: "/lb",
+    href: "/load-balancing",
   },
   {
     id: "cache",
@@ -40,6 +41,11 @@ const PILLARS: Array<{
     id: "resilience",
     title: "Resilience Patterns",
     href: "/resilience/circuit-breaker",
+  },
+  {
+    id: "rendering",
+    title: "Frontend Rendering",
+    href: "/rendering",
   },
   {
     id: "queues",
@@ -78,8 +84,9 @@ export default function LandingPage() {
             Traffic Lab — Interactive Distributed Systems
           </h1>
           <p className="text-sm text-muted-foreground leading-relaxed">
-            Interactive labs for Rate Limiting, Load Balancing, Caching, and
-            Resilience—plus an end-to-end 6-stage request pipeline.
+            Interactive labs for Rate Limiting, Load Balancing, Caching,
+            Resilience, and Frontend Rendering—plus an end-to-end 6-stage
+            request pipeline.
           </p>
         </div>
 
@@ -110,6 +117,15 @@ export default function LandingPage() {
           >
             <Database className="size-4" />
             Try Cache Stampede
+          </Button>
+          <Button
+            variant="outline"
+            nativeButton={false}
+            render={<Link href="/rendering" />}
+            className="gap-2"
+          >
+            <Layers className="size-4" />
+            Explore Rendering
           </Button>
         </div>
       </div>

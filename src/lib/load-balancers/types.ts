@@ -44,7 +44,7 @@ export const LOAD_BALANCERS: LoadBalancerMeta[] = [
     id: "round-robin",
     name: "Round Robin",
     shortName: "Round Robin",
-    href: "/lb/round-robin",
+    href: "/load-balancing/round-robin",
     tagline:
       "Distributes requests sequentially across all healthy servers in equal rotation.",
     timeComplexity: "O(1)",
@@ -56,7 +56,7 @@ export const LOAD_BALANCERS: LoadBalancerMeta[] = [
     id: "weighted-round-robin",
     name: "Weighted Round Robin",
     shortName: "Weighted RR",
-    href: "/lb/weighted-round-robin",
+    href: "/load-balancing/weighted-round-robin",
     tagline:
       "Smoothly distributes requests proportional to each server's configured capacity weight.",
     timeComplexity: "O(n)",
@@ -68,7 +68,7 @@ export const LOAD_BALANCERS: LoadBalancerMeta[] = [
     id: "least-connections",
     name: "Least Connections",
     shortName: "Least Conn",
-    href: "/lb/least-connections",
+    href: "/load-balancing/least-connections",
     tagline:
       "Routes each new request to the healthy backend with the fewest active in-flight connections.",
     timeComplexity: "O(n)",
@@ -80,7 +80,7 @@ export const LOAD_BALANCERS: LoadBalancerMeta[] = [
     id: "ip-hash",
     name: "IP Hash",
     shortName: "IP Hash",
-    href: "/lb/ip-hash",
+    href: "/load-balancing/ip-hash",
     tagline:
       "Deterministically maps a client IP to the same healthy backend for sticky sessions.",
     timeComplexity: "O(1)",
@@ -92,7 +92,7 @@ export const LOAD_BALANCERS: LoadBalancerMeta[] = [
     id: "random",
     name: "Random / Power of 2",
     shortName: "Random / P2C",
-    href: "/lb/random",
+    href: "/load-balancing/random",
     tagline:
       "Picks randomly—or samples two servers and picks the less-loaded one (Power of Two Choices).",
     timeComplexity: "O(1)",

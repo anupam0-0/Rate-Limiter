@@ -56,7 +56,6 @@ import {
   SidebarSeparator,
 } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 
 interface NavItem {
   title: string;
@@ -109,18 +108,18 @@ const NAV_SECTIONS: NavSection[] = [
     id: "load-balancers",
     label: "Load Balancers",
     items: [
-      { title: "LB Overview", href: "/lb", icon: Network, badge: "5-in-1", iconClass: "text-sky-400" },
+      { title: "LB Overview", href: "/load-balancing", icon: Network, badge: "5-in-1", iconClass: "text-sky-400" },
     ],
     algoGroup: {
       label: "LB Algos",
       icon: Network,
       iconClass: "text-blue-400",
       items: [
-        { title: "Round Robin", href: "/lb/round-robin", icon: RefreshCw, badge: "O(1)" },
-        { title: "Weighted RR", href: "/lb/weighted-round-robin", icon: Scale, badge: "Smooth" },
-        { title: "Least Connections", href: "/lb/least-connections", icon: GitBranch, badge: "Active" },
-        { title: "IP Hash", href: "/lb/ip-hash", icon: Hash, badge: "Sticky" },
-        { title: "Random / P2C", href: "/lb/random", icon: Shuffle, badge: "O(1)" },
+        { title: "Round Robin", href: "/load-balancing/round-robin", icon: RefreshCw, badge: "O(1)" },
+        { title: "Weighted RR", href: "/load-balancing/weighted-round-robin", icon: Scale, badge: "Smooth" },
+        { title: "Least Connections", href: "/load-balancing/least-connections", icon: GitBranch, badge: "Active" },
+        { title: "IP Hash", href: "/load-balancing/ip-hash", icon: Hash, badge: "Sticky" },
+        { title: "Random / P2C", href: "/load-balancing/random", icon: Shuffle, badge: "O(1)" },
       ],
     },
   },
@@ -164,6 +163,13 @@ const NAV_SECTIONS: NavSection[] = [
       { title: "E2E Pipeline", href: "/pipeline", icon: Workflow, badge: "6-Stage", iconClass: "text-red-300" },
     ],
   },
+  {
+    id: "frontend",
+    label: "Frontend",
+    items: [
+      { title: "Rendering Methods", href: "/rendering", icon: Layers, badge: "9 Modes", iconClass: "text-cyan-400" },
+    ],
+  },
 ];
 
 export function AppSidebar() {
@@ -175,6 +181,7 @@ export function AppSidebar() {
     cache: true,
     resilience: true,
     architecture: true,
+    frontend: true,
   });
   const [openAlgoGroups, setOpenAlgoGroups] = React.useState<Record<string, boolean>>({
     "rate-limiters": false,
@@ -282,12 +289,6 @@ export function AppSidebar() {
                                     <Icon className={`size-4 shrink-0 ${item.iconClass ?? ""}`} />
                                     <span className="truncate">{item.title}</span>
                                   </span>
-                                  <Badge
-                                    variant="secondary"
-                                    className="ml-auto shrink-0 h-4 px-1.5 text-[10px] font-mono group-data-[collapsible=icon]:hidden"
-                                  >
-                                    {item.badge}
-                                  </Badge>
                                 </SidebarMenuButton>
                               </SidebarMenuItem>
                             );
@@ -340,12 +341,6 @@ export function AppSidebar() {
                                                   <SubIcon className="size-3.5 shrink-0" />
                                                   <span className="truncate">{sub.title}</span>
                                                 </span>
-                                                <Badge
-                                                  variant="secondary"
-                                                  className="ml-auto shrink-0 h-4 px-1 text-[9px] font-mono"
-                                                >
-                                                  {sub.badge}
-                                                </Badge>
                                               </SidebarMenuSubButton>
                                             </SidebarMenuSubItem>
                                           );

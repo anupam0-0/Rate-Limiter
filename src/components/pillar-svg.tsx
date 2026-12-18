@@ -9,7 +9,8 @@ export type PillarId =
   | "database"
   | "consensus"
   | "routing"
-  | "observability";
+  | "observability"
+  | "rendering";
 
 function HalftonePattern({ id, color }: { id: string; color: string }) {
   return (
@@ -442,6 +443,86 @@ export function PillarSvg({ id }: { id: PillarId }) {
               />
             </g>
           ))}
+        </svg>
+      )}
+
+      {id === "rendering" && (
+        <svg viewBox="36 18 208 144" className="w-full h-full" aria-hidden="true">
+          <HalftonePattern id="ren" color="#22d3ee" />
+          <rect x="-20" y="-20" width="320" height="220" fill="url(#ht-bg-ren)" />
+
+          {/* Browser Window Shell */}
+          <rect
+            x="48"
+            y="28"
+            width="184"
+            height="124"
+            rx="10"
+            fill="var(--card)"
+            stroke="#22d3ee"
+            strokeOpacity="0.65"
+            strokeWidth="1.5"
+          />
+          <line
+            x1="48"
+            y1="48"
+            x2="232"
+            y2="48"
+            stroke="#22d3ee"
+            strokeOpacity="0.35"
+            strokeWidth="1.2"
+          />
+          <circle cx="62" cy="38" r="2.5" fill="#22d3ee" fillOpacity="0.7" />
+          <circle cx="72" cy="38" r="2.5" fill="#22d3ee" fillOpacity="0.45" />
+          <circle cx="82" cy="38" r="2.5" fill="#22d3ee" fillOpacity="0.25" />
+
+          {/* Static Header Block */}
+          <rect
+            x="60"
+            y="58"
+            width="160"
+            height="22"
+            rx="4"
+            fill="url(#ht-fill-ren)"
+            stroke="#22d3ee"
+            strokeOpacity="0.4"
+            strokeWidth="1"
+          />
+
+          {/* Interactive Island / Streamed Hole */}
+          <rect
+            x="60"
+            y="88"
+            width="92"
+            height="52"
+            rx="6"
+            fill="url(#ht-dense-ren)"
+            stroke="#22d3ee"
+            strokeWidth="1.5"
+          />
+          <rect
+            x="160"
+            y="88"
+            width="60"
+            height="22"
+            rx="4"
+            fill="url(#ht-fill-ren)"
+            stroke="#22d3ee"
+            strokeOpacity="0.5"
+            strokeWidth="1"
+            strokeDasharray="3 3"
+          />
+          <rect
+            x="160"
+            y="118"
+            width="60"
+            height="22"
+            rx="4"
+            fill="url(#ht-fill-ren)"
+            stroke="#22d3ee"
+            strokeOpacity="0.5"
+            strokeWidth="1"
+          />
         </svg>
       )}
     </div>

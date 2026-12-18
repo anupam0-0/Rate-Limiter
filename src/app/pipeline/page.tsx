@@ -133,12 +133,12 @@ const STAGE_INFO = {
       "Select a strategy, toggle a server DOWN, and send Burst 8× to watch failover.",
     ],
     links: [
-      { label: "LB Overview", href: "/lb" },
-      { label: "Round Robin", href: "/lb/round-robin" },
-      { label: "Weighted RR", href: "/lb/weighted-round-robin" },
-      { label: "Least Conn", href: "/lb/least-connections" },
-      { label: "IP Hash", href: "/lb/ip-hash" },
-      { label: "Random / P2C", href: "/lb/random" },
+      { label: "LB Overview", href: "/load-balancing" },
+      { label: "Round Robin", href: "/load-balancing/round-robin" },
+      { label: "Weighted RR", href: "/load-balancing/weighted-round-robin" },
+      { label: "Least Conn", href: "/load-balancing/least-connections" },
+      { label: "IP Hash", href: "/load-balancing/ip-hash" },
+      { label: "Random / P2C", href: "/load-balancing/random" },
     ],
   },
   resilience: {
